@@ -25,3 +25,10 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+.env.docker
+.env.mysql
+Dockerfile
+compose.yaml
+/docker
+.dockerignore
