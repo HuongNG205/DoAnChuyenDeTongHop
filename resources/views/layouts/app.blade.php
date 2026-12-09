@@ -8,27 +8,39 @@
     @include('partial.assets')
     @stack('styles')
 </head>
-<body>
+<body class="{{ auth()->check() ? 'is-auth' : 'is-guest' }}">
     @include('partial.header')
-
-    <div class="page">
+    {{-- Khối hero (chỉ trang chủ dùng) nằm ngoài .page để tràn hết chiều ngang --}}
+    @yield('hero')
+    <div class="page @hasSection('aside') has-aside @endif">
         @auth
             @include('partial.sidebar')
         @endauth
-
         <main class="main">
-            @include('partial.alert')
-            @yield('content')
+            <div class="container">
+                @include('partial.alert')
+                @yield('content')
+            </div>
         </main>
-
         @hasSection('aside')
             <aside class="aside">
                 @yield('aside')
             </aside>
         @endif
     </div>
-
     @include('partial.footer')
+    @auth
+        {{-- Nền mờ khi mở ngăn kéo menu trên màn hình nhỏ --}}
+        <div class="sidebar-backdrop" onclick="document.body.classList.remove('sidebar-open')"></div>
+    @endauth
+    <script>
+        // Bấm ra ngoài thì đóng các menu thả (thẻ <details class="dropdown">)
+        document.addEventListener('click', function (e) {
+            document.querySelectorAll('details.dropdown[open]').forEach(function (d) {
+                if (!d.contains(e.target)) d.open = false;
+            });
+        });
+    </script>
     @stack('scripts')
 </body>
 </html>

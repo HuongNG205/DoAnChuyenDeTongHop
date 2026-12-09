@@ -26,9 +26,9 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 
+/docker
 .env.docker
 .env.mysql
-Dockerfile
 compose.yaml
-/docker
+Dockerfile
 .dockerignore

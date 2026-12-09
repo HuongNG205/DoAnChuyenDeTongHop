@@ -1,43 +1,86 @@
 @extends('layouts.app')
 @section('title', $ticket->title)
 {{-- Biến: $ticket (đã load customer, replies.user, rating) --}}
-
 @section('content')
-<div class="show-head">
-    <a href="{{ url()->previous() }}" aria-label="Quay lại"><i class="fa-solid fa-arrow-left"></i></a>
-    <h1 class="page-title">{{ $ticket->title }}</h1>
+@php
+    $statusKeys = array_keys(config('helpdesk.status'));
+    $stepIndex = array_search($ticket->status, $statusKeys, true);
+    $isClosed = $ticket->status === 'closed';
+@endphp
+<div class="ticket-hero">
+    <a href="{{ url()->previous() }}" class="back-link" aria-label="Quay lại">@include('partial.icon', ['name' => 'arrow-left'])</a>
+    <div class="ticket-hero-main">
+        <h1>{{ $ticket->title }}</h1>
+        <div class="ticket-hero-badges">
+            @include('partial.status_badge', ['status' => $ticket->status])
+            <span class="badge badge-{{ $ticket->priority }}"><i class="dot"></i>{{ config('helpdesk.priority.' . $ticket->priority) }}</span>
+            <span class="track-id">{{ $ticket->track_id }}</span>
+        </div>
+    </div>
     <div class="show-actions">
         @can('update', $ticket)
-            <a href="{{ route('tickets.edit', $ticket) }}" class="btn">Sửa</a>
+            <a href="{{ route('tickets.edit', $ticket) }}" class="btn btn-secondary">@include('partial.icon', ['name' => 'pencil', 'size' => 16]) Sửa</a>
         @endcan
         @can('delete', $ticket)
             <form method="POST" action="{{ route('tickets.destroy', $ticket) }}" onsubmit="return confirm('Xóa ticket này?')">
                 @csrf
                 @method('DELETE')
-                <button class="btn btn-danger">Xóa</button>
+                <button class="btn btn-danger-ghost">@include('partial.icon', ['name' => 'trash', 'size' => 16]) Xóa</button>
             </form>
         @endcan
     </div>
 </div>
 
-{{-- Nội dung ticket (HTML đã được lọc ở server) --}}
-<div class="message message-first rich">{!! $ticket->message !!}</div>
-
-@foreach ($ticket->replies as $reply)
-    <div class="message">
-        <div>Reply by <b>{{ $reply->user->name }}</b> - {{ $reply->created_at->format('d/m/Y') }}</div>
-        <div class="rich">{!! $reply->message !!}</div>
+@if ($isClosed)
+    <div class="banner banner-info">
+        @include('partial.icon', ['name' => 'info', 'size' => 18])
+        <span>@guest Ticket này đã đóng. Bạn chỉ có thể xem nội dung. @else Ticket đã đóng, bạn không thể trả lời thêm. @endguest</span>
     </div>
-@endforeach
+@elseif ($ticket->status === 'new' && auth()->check() && auth()->user()->role === 'customer')
+    <div class="banner banner-neutral">
+        @include('partial.icon', ['name' => 'clock', 'size' => 18])
+        <span>Nhân viên sẽ phản hồi sớm nhất có thể.</span>
+    </div>
+@endif
+
+<div class="thread">
+    {{-- Nội dung ticket (HTML đã được lọc ở server) --}}
+    <article class="message message--customer">
+        <div class="message-head">
+            @include('partial.avatar', ['name' => $ticket->customer->name, 'tone' => ($ticket->customer->id % 4) + 1])
+            <div class="message-meta">
+                <span class="message-author">{{ $ticket->customer->name }}</span>
+                <span class="message-date">{{ $ticket->created_at->format('d/m/Y H:i') }}</span>
+            </div>
+        </div>
+        <div class="rich">{!! $ticket->message !!}</div>
+    </article>
+    @foreach ($ticket->replies as $reply)
+        @php
+            $isStaffReply = in_array($reply->user->role, ['staff', 'admin']);
+            $variant = auth()->id() === $reply->user_id ? 'message--own' : ($isStaffReply ? 'message--staff' : 'message--customer');
+        @endphp
+        <article class="message {{ $variant }}">
+            <div class="message-head">
+                @include('partial.avatar', ['name' => $reply->user->name, 'tone' => ($reply->user->id % 4) + 1])
+                <div class="message-meta">
+                    <span class="message-author">
+                        {{ $reply->user->name }}
+                        @if ($isStaffReply) @include('partial.role_chip', ['role' => $reply->user->role]) @endif
+                    </span>
+                    <span class="message-date">{{ $reply->created_at->format('d/m/Y H:i') }}</span>
+                </div>
+            </div>
+            <div class="rich">{!! $reply->message !!}</div>
+        </article>
+    @endforeach
+</div>
 
 {{-- Chỉ chủ ticket / staff (và ticket chưa đóng) mới được trả lời --}}
 @can('reply', $ticket)
-    <div class="reply-box">
-        @include('partial.form.reply', ['ticket' => $ticket])
-    </div>
+    @include('partial.form.reply', ['ticket' => $ticket])
 @endcan
-
-{{-- Chỉ customer là chủ ticket (đã giải quyết/đóng) mới được đánh giá --}}
+{{-- Chỉ customer là chủ ticket (đang giải quyết/đã giải quyết/đóng) mới được đánh giá --}}
 @can('rate', $ticket)
     <div class="rating-box">
         @include('partial.form.rating', ['ticket' => $ticket, 'rating' => $ticket->rating])
@@ -46,13 +89,42 @@
 @endsection
 
 @section('aside')
-<h2 class="info-title">Thông tin Ticket</h2>
-<ul class="info-list">
-    <li>Mã Ticket: {{ $ticket->track_id }}</li>
-    <li>Trạng thái: {{ config('helpdesk.status.' . $ticket->status) }}</li>
-    <li>Ngày tạo: {{ $ticket->created_at->format('d/m/Y') }}</li>
-    <li>Mức độ ưu tiên: {{ config('helpdesk.priority.' . $ticket->priority) }}</li>
-    <li>Người tạo: {{ $ticket->customer->name }}</li>
-    <li>Đánh giá: @include('partial.stars', ['stars' => $ticket->rating->stars ?? 0])</li>
-</ul>
+<div class="stepper-card">
+    <h2 class="info-title">Tiến độ xử lý</h2>
+    <ol class="stepper">
+        @foreach (config('helpdesk.status') as $key => $label)
+            @php
+                $i = $loop->index;
+                $state = ($i < $stepIndex || $isClosed) ? 'is-done' : ($i === $stepIndex ? 'is-current' : '');
+            @endphp
+            <li class="step {{ $state }}">
+                @unless ($loop->last) <span class="step-track"></span> @endunless
+                <span class="step-dot">
+                    @if ($state === 'is-done') @include('partial.icon', ['name' => 'check', 'size' => 14])
+                    @elseif ($state === 'is-current') <span class="step-core"></span>
+                    @endif
+                </span>
+                <span class="step-label">{{ $label }}</span>
+            </li>
+        @endforeach
+    </ol>
+</div>
+<div class="info-card">
+    <h2 class="info-title">Thông tin Ticket</h2>
+    <ul class="info-list">
+        <li><span class="info-label">Mã Ticket</span><span class="info-value mono">{{ $ticket->track_id }}</span></li>
+        <li><span class="info-label">Trạng thái</span><span class="info-value">@include('partial.status_badge', ['status' => $ticket->status])</span></li>
+        <li><span class="info-label">Ngày tạo</span><span class="info-value">{{ $ticket->created_at->format('d/m/Y') }}</span></li>
+        <li><span class="info-label">Mức độ ưu tiên</span><span class="info-value"><span class="badge badge-{{ $ticket->priority }}"><i class="dot"></i>{{ config('helpdesk.priority.' . $ticket->priority) }}</span></span></li>
+        <li><span class="info-label">Người tạo</span><span class="info-value">@include('partial.avatar', ['name' => $ticket->customer->name, 'size' => 'sm', 'tone' => ($ticket->customer->id % 4) + 1]) {{ $ticket->customer->name }}</span></li>
+        <li><span class="info-label">Đánh giá</span><span class="info-value">@include('partial.stars', ['stars' => $ticket->rating->stars ?? 0])</span></li>
+    </ul>
+</div>
+@guest
+    <div class="info-card cta-card">
+        <h3>Cần hỗ trợ riêng?</h3>
+        <p>Đăng nhập để gửi ticket và được nhân viên phản hồi.</p>
+        <a href="{{ route('login') }}" class="btn btn-block">Đăng nhập để gửi ticket</a>
+    </div>
+@endguest
 @endsection
