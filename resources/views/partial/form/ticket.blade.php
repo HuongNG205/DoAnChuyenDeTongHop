@@ -8,49 +8,58 @@
     $editing = !empty($ticket);
     $isStaff = in_array(auth()->user()->role, ['staff', 'admin']);
     $canEditContent = ! $editing || auth()->user()->can('updateContent', $ticket);
+    $curPriority = old('priority', $ticket->priority ?? 'medium');
 @endphp
-<form method="POST" action="{{ $editing ? route('tickets.update', $ticket) : route('tickets.store') }}" class="form-stack">
+<form method="POST" action="{{ $editing ? route('tickets.update', $ticket) : route('tickets.store') }}" class="form-card form-stack">
     @csrf
     @if ($editing) @method('PUT') @endif
-
-    <div class="form-row">
-        <label for="title" class="label-md">Tiêu đề:</label>
+    <div class="field @error('title') has-error @enderror">
+        <label for="title" class="field-label">Tiêu đề</label>
         @if ($canEditContent)
-            <input id="title" name="title" class="input input-title" required
-                   value="{{ old('title', $ticket->title ?? '') }}">
+            <input id="title" name="title" class="input" required maxlength="255"
+                   placeholder="Mô tả ngắn gọn vấn đề của bạn" value="{{ old('title', $ticket->title ?? '') }}">
         @else
-            <input id="title" class="input input-title" value="{{ $ticket->title }}" readonly>
+            <input id="title" class="input" value="{{ $ticket->title }}" readonly>
+            <p class="field-help">Chỉ quản trị viên được sửa tiêu đề và nội dung.</p>
         @endif
-
-        <label for="priority" class="label-md">Mức độ ưu tiên:</label>
-        <select id="priority" name="priority" class="input input-auto" required>
-            <option value="" disabled @selected(!old('priority', $ticket->priority ?? null))>Chọn</option>
-            @foreach (config('helpdesk.priority') as $key => $label)
-                <option value="{{ $key }}" @selected(old('priority', $ticket->priority ?? null) === $key)>{{ $label }}</option>
-            @endforeach
-        </select>
-
-        @if ($editing && $isStaff)
-            <label for="status" class="label-md">Trạng thái:</label>
-            <select id="status" name="status" class="input input-auto">
-                @foreach (config('helpdesk.status') as $key => $label)
-                    <option value="{{ $key }}" @selected(old('status', $ticket->status) === $key)>{{ $label }}</option>
+        @error('title') <p class="field-error">{{ $message }}</p> @enderror
+    </div>
+    <div class="form-row-2">
+        <div class="field @error('priority') has-error @enderror">
+            <span class="field-label">Mức độ ưu tiên</span>
+            <div class="segmented" role="radiogroup" aria-label="Mức độ ưu tiên">
+                @foreach (config('helpdesk.priority') as $key => $label)
+                    <label>
+                        <input type="radio" name="priority" value="{{ $key }}" @checked($curPriority === $key) required>
+                        <span>{{ $label }}</span>
+                    </label>
                 @endforeach
-            </select>
+            </div>
+            @error('priority') <p class="field-error">{{ $message }}</p> @enderror
+        </div>
+        @if ($editing && $isStaff)
+            <div class="field @error('status') has-error @enderror">
+                <label for="status" class="field-label">Trạng thái</label>
+                <select id="status" name="status" class="input">
+                    @foreach (config('helpdesk.status') as $key => $label)
+                        <option value="{{ $key }}" @selected(old('status', $ticket->status) === $key)>{{ $label }}</option>
+                    @endforeach
+                </select>
+                @error('status') <p class="field-error">{{ $message }}</p> @enderror
+            </div>
         @endif
     </div>
-
-    <div class="editor-row">
-        <label>Nội dung:</label>
-        <div class="editor-col">
-            @if ($canEditContent)
-                @include('partial.rich_editor', ['name' => 'message', 'value' => $ticket->message ?? ''])
-            @else
-                <div class="message message-first rich">{!! $ticket->message !!}</div>
-            @endif
-            <div class="center mt-4">
-                <button class="btn">{{ $editing ? 'Cập nhật' : 'Gửi Ticket' }}</button>
-            </div>
-        </div>
+    <div class="field @error('message') has-error @enderror">
+        <span class="field-label">Nội dung</span>
+        @if ($canEditContent)
+            @include('partial.rich_editor', ['name' => 'message', 'value' => $ticket->message ?? '', 'placeholder' => 'Bạn đã thử những gì? Lỗi xuất hiện khi nào?'])
+        @else
+            <div class="message rich">{!! $ticket->message !!}</div>
+        @endif
+        @error('message') <p class="field-error">{{ $message }}</p> @enderror
+    </div>
+    <div class="btn-row">
+        <button class="btn btn-lg">@include('partial.icon', ['name' => $editing ? 'check' : 'send', 'size' => 18]) {{ $editing ? 'Cập nhật' : 'Gửi Ticket' }}</button>
+        <a href="{{ $editing ? route('tickets.show', $ticket) : route('tickets.index') }}" class="btn btn-secondary btn-lg">Hủy</a>
     </div>
 </form>

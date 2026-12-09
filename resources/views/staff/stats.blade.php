@@ -37,6 +37,7 @@
         </select>
 
         <button type="submit" class="btn btn-accent">
+            @include('partial.icon', ['name' => 'bar-chart', 'size' => 18])
             Xem báo cáo
         </button>
     </form>
@@ -313,11 +314,12 @@
 </div>
 
 {{-- ==================== EXPORT ==================== --}}
-<div class="export stats-export">
+<div class="stats-export">
     <a href="{{ route('staff.stats.export', [
         'month' => $month,
         'year' => $year
-    ]) }}" class="btn btn-accent">
+    ]) }}" class="btn btn-secondary">
+        @include('partial.icon', ['name' => 'download', 'size' => 18])
         Xuất báo cáo CSV
     </a>
 </div>
@@ -330,7 +332,13 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 
 <script>
-    Chart.defaults.font.family = 'Roboto, sans-serif';
+    Chart.defaults.font.family = "'Be Vietnam Pro', sans-serif";
+    Chart.defaults.color = '#5A6B61';
+    Chart.defaults.borderColor = '#E4E9E2';
+    Chart.defaults.plugins.legend.labels.usePointStyle = true;
+    Chart.defaults.plugins.legend.labels.boxWidth = 8;
+    // Bảng màu theo thiết kế mới (khớp huy hiệu trạng thái)
+    const C = { created: '#2F7D4F', new: '#3B82F6', in_progress: '#F59E0B', solved: '#22A06B', closed: '#64748B' };
 
     const labels = @json($labels);
 
@@ -350,33 +358,33 @@
                 {
                     label: 'Ticket tạo mới',
                     data: @json($created),
-                    borderColor: '#FA8F7A',
-                    backgroundColor: '#FA8F7A22',
+                    borderColor: C.created,
+                    backgroundColor: '#2F7D4F22',
                     fill: true,
                     tension: 0.3
                 },
                 {
                     label: 'Chờ giải quyết',
                     data: @json($dailyStatus['new']),
-                    borderColor: '#D8B4FE',
+                    borderColor: C.new,
                     tension: 0.3
                 },
                 {
                     label: 'Đang giải quyết',
                     data: @json($dailyStatus['in_progress']),
-                    borderColor: '#EAB308',
+                    borderColor: C.in_progress,
                     tension: 0.3
                 },
                 {
                     label: 'Đã giải quyết',
                     data: @json($dailyStatus['solved']),
-                    borderColor: '#4DAA94',
+                    borderColor: C.solved,
                     tension: 0.3
                 },
                 {
                     label: 'Đã đóng',
                     data: @json($dailyStatus['closed']),
-                    borderColor: '#64748B',
+                    borderColor: C.closed,
                     tension: 0.3
                 }
             ]
@@ -410,12 +418,8 @@
 
             datasets: [{
                 data: @json(array_values($statusCounts)),
-                backgroundColor: [
-                    '#D8B4FE',
-                    '#FFF176',
-                    '#4DAA94',
-                    '#64748B'
-                ]
+                backgroundColor: [C.new, C.in_progress, C.solved, C.closed],
+                borderWidth: 0
             }]
         },
 
@@ -439,13 +443,7 @@
             datasets: [{
                 label: 'Số lượt đánh giá',
                 data: @json($ratingCounts),
-                backgroundColor: [
-                    '#A5BDE8',
-                    '#6EE7D0',
-                    '#000000',
-                    '#38CFFF',
-                    '#B79AEA'
-                ],
+                backgroundColor: ['#C9DDD0', '#9CC3AB', '#6FA987', '#2F7D4F', '#0B4220'],
                 borderRadius: 6
             }]
         },
@@ -469,11 +467,8 @@
 
             datasets: [{
                 data: @json(array_values($priorityCounts)),
-                backgroundColor: [
-                    '#7FF5EE',
-                    '#B8FF8F',
-                    '#FF8FB8'
-                ]
+                backgroundColor: ['#94A3B8', '#F59E0B', '#DC2626'],
+                borderWidth: 0
             }]
         },
 
@@ -497,7 +492,7 @@
             datasets: [{
                 label: 'Số phản hồi',
                 data: @json($dailyReplies),
-                backgroundColor: '#60A5FA',
+                backgroundColor: '#2F7D4F',
                 borderRadius: 5
             }]
         },

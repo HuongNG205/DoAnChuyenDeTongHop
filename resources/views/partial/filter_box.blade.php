@@ -12,7 +12,6 @@
     @foreach ($keep as $k => $v)
         <input type="hidden" name="{{ $k }}" value="{{ $v }}">
     @endforeach
-
     @foreach ($fields as $f)
         <label class="filter-field">
             <span>{{ $f['label'] }}</span>
@@ -28,9 +27,8 @@
             @endif
         </label>
     @endforeach
-
-    <button type="submit" class="btn btn-accent">Lọc</button>
+    <button type="submit" class="btn btn-sm">Lọc</button>
     @if ($hasFilter)
-        <a href="{{ $action . ($keep->isNotEmpty() ? '?' . http_build_query($keep->all()) : '') }}" class="btn">Xóa bộ lọc</a>
+        <a href="{{ $action . ($keep->isNotEmpty() ? '?' . http_build_query($keep->all()) : '') }}" class="btn btn-secondary btn-sm">Xóa bộ lọc</a>
     @endif
 </form>

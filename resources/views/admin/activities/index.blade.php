@@ -2,9 +2,11 @@
 @section('title', 'Lịch sử hoạt động')
 {{-- Biến: $activities (paginator, đã load user). Bảng activities ghi hoạt động và thông báo tương ứng. --}}
 @section('content')
-<h1 class="page-title">Lịch sử hoạt động</h1>
+<div class="page-head">
+    <h1 class="page-title">Lịch sử hoạt động</h1>
+</div>
 <div class="toolbar">
-    @include('partial.search_box', ['action' => route('admin.activities.index')])
+    @include('partial.search_box', ['action' => route('admin.activities.index'), 'placeholder' => 'Tìm theo người dùng, loại hoặc nội dung'])
     @include('partial.filter_box', [
         'action' => route('admin.activities.index'),
         'fields' => [
@@ -14,7 +16,6 @@
         ],
     ])
 </div>
-
 <div class="table-wrap">
     <table class="data-table">
         <thead>
@@ -31,13 +32,13 @@
         <tbody>
             @forelse ($activities as $a)
                 <tr>
-                    <td>{{ $activities->firstItem() + $loop->index }}</td>
-                    <td>{{ $a->created_at->format('d/m/Y') }}</td>
-                    <td>{{ $a->notifyUser->name ?? '-' }}</td>
-                    <td>{{ config('helpdesk.activities.' . $a->action, $a->action) }}</td>
-                    <td>{{ $a->message }}</td>
+                    <td data-label="STT">{{ $activities->firstItem() + $loop->index }}</td>
+                    <td data-label="Ngày">{{ $a->created_at->format('d/m/Y') }}</td>
+                    <td data-label="User">{{ $a->notifyUser->name ?? '-' }}</td>
+                    <td data-label="Loại"><span class="chip">{{ config('helpdesk.activities.' . $a->action, $a->action) }}</span></td>
+                    <td data-label="Thông báo">{{ $a->message }}</td>
                     <td>
-                        <form method="POST" action="{{ route('admin.activities.destroy', $a) }}"
+                        <form method="POST" action="{{ route('admin.activities.destroy', $a) }}" class="inline-form"
                               onsubmit="return confirm('Xóa dòng lịch sử này?')">
                             @csrf
                             @method('DELETE')
