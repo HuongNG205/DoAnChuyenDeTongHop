@@ -28,7 +28,7 @@
         <td align="center">
             <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:10px;overflow:hidden;">
                 <tr>
-                    <td style="background:#002D13;padding:18px 24px;color:#F4D35E;font-size:22px;font-weight:bold;">
+                    <td style="background:#002D13;padding:18px 24px;color:#EAB308;font-size:22px;font-weight:bold;">
                         {{ config('app.name') }}
                     </td>
                 </tr>

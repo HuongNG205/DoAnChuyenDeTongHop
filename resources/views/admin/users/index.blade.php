@@ -2,9 +2,11 @@
 @section('title', 'Danh sách User')
 {{-- Biến: $users (paginator) --}}
 @section('content')
-<h1 class="page-title">Danh sách User</h1>
+<div class="page-head">
+    <h1 class="page-title">Danh sách User</h1>
+</div>
 <div class="toolbar">
-    @include('partial.search_box', ['action' => route('admin.users.index')])
+    @include('partial.search_box', ['action' => route('admin.users.index'), 'placeholder' => 'Tìm theo mã, tên, email hoặc trạng thái'])
     @include('partial.filter_box', [
         'action' => route('admin.users.index'),
         'fields' => [
@@ -15,7 +17,6 @@
         ],
     ])
 </div>
-
 <div class="table-wrap">
     <table class="data-table">
         <thead>
@@ -33,15 +34,20 @@
         <tbody>
             @forelse ($users as $u)
                 <tr>
-                    <td>{{ $u->id }}</td>
-                    <td><a href="{{ route('admin.users.edit', $u) }}">{{ $u->name }}</a></td>
-                    <td>{{ $u->email }}</td>
+                    <td data-label="Mã User"><span class="mono">{{ $u->id }}</span></td>
+                    <td data-label="Tên">
+                        <a href="{{ route('admin.users.edit', $u) }}" class="cell-user">
+                            @include('partial.avatar', ['name' => $u->name, 'size' => 'sm', 'tone' => ($u->id % 4) + 1])
+                            {{ $u->name }}
+                        </a>
+                    </td>
+                    <td data-label="Email">{{ $u->email }}</td>
                     {{-- Đổi nhanh vai trò / trạng thái ngay trên danh sách; không tự đổi được chính mình --}}
                     @if ($u->id === auth()->id())
-                        <td>{{ config('helpdesk.roles.' . $u->role) }}</td>
-                        <td>{{ config('helpdesk.user_status.' . (int) $u->is_blocked) }}</td>
+                        <td data-label="Vai trò">@include('partial.role_chip', ['role' => $u->role])</td>
+                        <td data-label="Trạng thái"><span class="chip {{ $u->is_blocked ? 'chip-danger' : 'chip-success' }}" title="Bạn không thể thay đổi chính mình">{{ config('helpdesk.user_status.' . (int) $u->is_blocked) }}</span></td>
                     @else
-                        <td>
+                        <td data-label="Vai trò">
                             @include('partial.inline_select', [
                                 'action' => route('admin.users.update', $u),
                                 'name' => 'role',
@@ -50,17 +56,18 @@
                                 'label' => 'Vai trò của ' . $u->name,
                             ])
                         </td>
-                        <td>
+                        <td data-label="Trạng thái">
                             @include('partial.inline_select', [
                                 'action' => route('admin.users.update', $u),
                                 'name' => 'is_blocked',
                                 'value' => (int) $u->is_blocked,
                                 'options' => config('helpdesk.user_status'),
                                 'label' => 'Trạng thái của ' . $u->name,
+                                'tone' => $u->is_blocked ? 'danger' : 'success',
                             ])
                         </td>
                     @endif
-                    <td>{{ $u->created_at->format('d/m/Y') }}</td>
+                    <td data-label="Ngày tạo">{{ $u->created_at->format('d/m/Y') }}</td>
                     <td class="nowrap">
                         <a href="{{ route('admin.users.edit', $u) }}" class="act-edit">Sửa</a>
                         @if ($u->id !== auth()->id())
