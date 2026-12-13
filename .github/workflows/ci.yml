@@ -123,7 +123,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Build image app (PHP-FPM)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           target: app
@@ -132,7 +132,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=helpdesk
 
       - name: Build image web (Nginx)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           target: web
