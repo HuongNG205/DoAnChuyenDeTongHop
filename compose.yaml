@@ -1,0 +1,72 @@
+services:
+  db:
+    image: mysql:8.0
+    env_file: .env.mysql
+    restart: unless-stopped
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Nếu có file dump: bỏ dấu # ở dòng dưới. MySQL chỉ import khi volume còn TRỐNG (lần đầu).
+      # - ./database/dump.sql:/docker-entrypoint-initdb.d/dump.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    networks: [helpdesk]
+
+  # Quản lý database bằng giao diện web. CHỈ mở trên chính máy chạy Docker (127.0.0.1),
+  # không đi qua tunnel nên người ngoài không vào được.
+  # Mở http://localhost:8081  -> đăng nhập bằng MYSQL_USER / MYSQL_PASSWORD trong .env.mysql
+  # (hoặc tài khoản root với MYSQL_ROOT_PASSWORD để xem/sửa mọi database).
+  phpmyadmin:
+    image: phpmyadmin:5
+    restart: unless-stopped
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 64M
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [helpdesk]
+
+  app:
+    build:
+      context: .
+      target: app
+    env_file: .env.docker
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - app_data:/var/www/data
+    networks: [helpdesk]
+
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "8080:80"
+    depends_on: [app]
+    restart: unless-stopped
+    networks: [helpdesk]
+
+  # Đường hầm Cloudflare miễn phí -> link https://xxxx.trycloudflare.com cho mạng khác
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://web:80
+    depends_on: [web]
+    restart: unless-stopped
+    networks: [helpdesk]
+
+networks:
+  helpdesk:
+
+volumes:
+  mysql_data:
+  app_data:
