@@ -1,0 +1,74 @@
+# CD: chỉ chạy SAU KHI workflow "CI" trên nhánh main đã PASS.
+# Chạy trên MÁY CỦA BẠN (self-hosted runner, nơi đang chạy Docker) và thực hiện đúng
+# việc bạn vẫn làm bằng tay:  docker compose up -d --build
+name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:   # cho phép bấm chạy tay trong tab Actions
+
+# Không cho hai lần deploy chạy chồng nhau.
+concurrency:
+  group: cd-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy
+    # Chỉ chạy khi đã bật DEPLOY_ENABLED, và CI vừa xanh trên một lệnh push vào main
+    # (không chạy cho Pull Request từ fork).
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: [self-hosted, helpdesk]
+    timeout-minutes: 30
+
+    steps:
+      - name: Lấy mã nguồn đúng commit đã qua CI
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Build lại image và khởi động lại container
+        shell: bash
+        env:
+          PROJECT: ${{ vars.COMPOSE_PROJECT_NAME }}
+          ENV_DIR: ${{ vars.ENV_DIR }}
+        run: |
+          set -euo pipefail
+          : "${PROJECT:?Chưa khai báo biến repository COMPOSE_PROJECT_NAME}"
+
+          # .env.docker và .env.mysql không nằm trong git (phương án A) nên lấy từ thư mục
+          # cố định trên máy. Nếu bạn đã commit hai file này (phương án B) thì bỏ trống ENV_DIR.
+          if [ -n "${ENV_DIR:-}" ]; then
+            cp "$ENV_DIR/.env.docker" .env.docker
+            cp "$ENV_DIR/.env.mysql" .env.mysql
+          fi
+          if [ ! -f .env.docker ] || [ ! -f .env.mysql ]; then
+            echo "LỖI: thiếu .env.docker hoặc .env.mysql (đặt biến ENV_DIR hoặc commit hai file này)."
+            exit 1
+          fi
+
+          # -p phải TRÙNG tên project đang chạy để giữ nguyên volume (dữ liệu MySQL).
+          docker compose -p "$PROJECT" up -d --build --remove-orphans
+
+          echo "Chờ ứng dụng sẵn sàng (/up)..."
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:8080/up > /dev/null; then
+              echo "OK: ứng dụng đã chạy bản mới."
+              docker image prune -f > /dev/null
+              exit 0
+            fi
+            sleep 3
+          done
+
+          echo "LỖI: ứng dụng không phản hồi sau 2 phút. Log container app:"
+          docker compose -p "$PROJECT" logs --tail=80 app
+          exit 1

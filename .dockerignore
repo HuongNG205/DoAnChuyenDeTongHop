@@ -1,0 +1,27 @@
+# Không đưa vào image: dữ liệu bí mật, thư viện cài lại trong Dockerfile, file rác
+.git
+.github
+.gitignore
+.gitattributes
+
+.env
+.env.*
+!.env.example
+
+vendor
+node_modules
+
+bootstrap/cache/*.php
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/app/purifier/*
+
+tests
+phpunit.xml
+compose*.yaml
+database/dump.sql
+*.md
+.idea
+.vscode
