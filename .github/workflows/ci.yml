@@ -57,7 +57,7 @@ jobs:
 
     steps:
       - name: Lấy mã nguồn
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Cài PHP
         uses: shivammathur/setup-php@v2
@@ -117,7 +117,7 @@ jobs:
 
     steps:
       - name: Lấy mã nguồn
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Cài Buildx
         uses: docker/setup-buildx-action@v3
