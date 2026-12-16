@@ -31,12 +31,13 @@
     </div>
 </div>
 
+{{-- Banner chờ phản hồi chỉ hiện cho chủ ticket (người đang chờ), xác định bằng quyền sở hữu chứ không bằng tên vai trò. --}}
 @if ($isClosed)
     <div class="banner banner-info">
         @include('partial.icon', ['name' => 'info', 'size' => 18])
         <span>@guest Ticket này đã đóng. Bạn chỉ có thể xem nội dung. @else Ticket đã đóng, bạn không thể trả lời thêm. @endguest</span>
     </div>
-@elseif ($ticket->status === 'new' && auth()->check() && auth()->user()->role === 'customer')
+@elseif ($ticket->status === 'new' && auth()->id() === $ticket->customer_id)
     <div class="banner banner-neutral">
         @include('partial.icon', ['name' => 'clock', 'size' => 18])
         <span>Nhân viên sẽ phản hồi sớm nhất có thể.</span>
@@ -57,7 +58,9 @@
     </article>
     @foreach ($ticket->replies as $reply)
         @php
-            $isStaffReply = in_array($reply->user->role, ['staff', 'admin']);
+            // Chỉ chủ ticket hoặc nhân viên mới được phản hồi (TicketPolicy::reply) nên
+            // phản hồi của người không phải chủ ticket chính là phản hồi từ phía hỗ trợ.
+            $isStaffReply = $reply->user_id !== $ticket->customer_id;
             $variant = auth()->id() === $reply->user_id ? 'message--own' : ($isStaffReply ? 'message--staff' : 'message--customer');
         @endphp
         <article class="message {{ $variant }}">

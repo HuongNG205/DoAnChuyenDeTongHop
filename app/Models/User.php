@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 // use Database\Factories\UserFactory;
 use App\Support\ListParams;
+use App\Support\Rbac;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,7 +18,15 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, SoftDeletes;
 
-    protected $fillable = ['name', 'email', 'password', 'role', 'is_blocked', 'blocked_reason'];
+    // 'role', 'is_blocked', 'blocked_reason' CỐ Ý không nằm trong $fillable: chống mass-assignment nâng quyền
+    // (ví dụ User::create($request->all()) với role=admin). Chỉ UserService (admin) được gán tường minh.
+    protected $fillable = ['name', 'email', 'password'];
+
+    // Giá trị mặc định (khớp mặc định của cột trong DB): tài khoản mới luôn là customer, không bị chặn.
+    protected $attributes = [
+        'role' => 'customer',
+        'is_blocked' => false,
+    ];
     protected $hidden = ['password', 'remember_token'];
 
     protected $table = 'users';
@@ -35,14 +44,39 @@ class User extends Authenticatable
         ];
     }
 
-    public function isAdmin(): bool
+    // ---------- Phân quyền (RBAC) - xem config/rbac.php ----------
+
+    public function hasRole(string ...$roles): bool
     {
-        return $this->role === 'admin';
+        return in_array($this->role, $roles, true);
     }
 
+    /**
+     * Vai trò của user có quyền $permission không? (tài khoản bị chặn thì không có quyền nào).
+     * Đây là hàm duy nhất để hỏi quyền; Policy, middleware "can:" và @can đều đi qua đây.
+     */
+    public function hasPermission(string $permission): bool
+    {
+        if ($this->is_blocked) {
+            return false;
+        }
+
+        return Rbac::roleHas($this->role, $permission);
+    }
+
+    /**
+     * CHỈ dùng để chọn giao diện / trang điều hướng (ví dụ về danh sách nào sau khi đăng nhập).
+     * KHÔNG dùng để quyết định quyền: hãy dùng hasPermission() / can().
+     */
+    public function isAdmin(): bool
+    {
+        return $this->hasRole('admin');
+    }
+
+    /** Xem ghi chú ở isAdmin(): chỉ để điều hướng / giao diện, không dùng để phân quyền. */
     public function isStaff(): bool
     {
-        return in_array($this->role, ['staff', 'admin'], true);
+        return $this->hasRole('staff', 'admin');
     }
 
     /** Ticket do user này tạo (khách hàng). */

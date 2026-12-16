@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use App\Support\HtmlSanitizer;
+use App\Support\Rbac;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Đăng ký mỗi quyền trong config/rbac.php thành một Gate (dùng cho can:, @can, ->can()).
+        Rbac::register();
     }
 }

@@ -1,0 +1,59 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Mail\TicketReplyMail;
+use App\Models\Activity;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Services\ReplyService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+/** Unit test mức service (có database): phản hồi ticket. */
+class ReplyServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public static function authors(): array
+    {
+        return [
+            // [người trả lời, trạng thái sau đó, số email gửi cho khách, số dòng lịch sử của staff]
+            'staff trả lời ticket mới' => ['staff', 'in_progress', 1, 1],
+            'khách trả lời ticket mới' => ['customer', 'new', 0, 0],
+        ];
+    }
+
+    #[DataProvider('authors')]
+    public function test_reply_status_and_email_depend_on_who_replies(string $author, string $expectedStatus, int $emails, int $staffHistoryRows): void
+    {
+        Mail::fake();
+
+        $ticket = Ticket::factory()->create(); // trạng thái "new"
+        $replier = $author === 'staff' ? User::factory()->staff()->create() : $ticket->customer;
+
+        $reply = app(ReplyService::class)->reply($ticket, $replier, '<p>Nội dung phản hồi</p>');
+
+        $this->assertDatabaseHas('replies', ['id' => $reply->id, 'ticket_id' => $ticket->id, 'user_id' => $replier->id]);
+
+        // Chỉ staff trả lời mới chuyển ticket mới sang "đang giải quyết"; khách trả lời thì giữ nguyên.
+        $this->assertSame($expectedStatus, $ticket->fresh()->status);
+
+        // Chỉ staff trả lời mới gửi email cho khách.
+        if ($emails > 0) {
+            Mail::assertQueued(TicketReplyMail::class, $emails);
+        } else {
+            Mail::assertNotQueued(TicketReplyMail::class);
+        }
+
+        // Khách hàng luôn nhận đúng một thông báo trên chuông (khách tự trả lời thì là "Bạn đã phản hồi...").
+        $this->assertSame(1, Activity::where('action', 'reply_ticket')
+            ->where('notify_user_id', $ticket->customer_id)->whereNotNull('message')->count());
+
+        // Staff còn có thêm một dòng lịch sử (không có nội dung) cho chính họ; khách thì không.
+        $this->assertSame($staffHistoryRows, Activity::where('action', 'reply_ticket')
+            ->where('notify_user_id', '!=', $ticket->customer_id)->whereNull('message')->count());
+    }
+}

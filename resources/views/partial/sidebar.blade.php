@@ -1,23 +1,30 @@
 @php
     $me = auth()->user();
-    // [nhãn, route, mẫu route để tô sáng, icon]
-    $menu = match ($me->role) {
-        'admin' => [
-            ['Danh sách Ticket', 'staff.tickets.index', ['staff.tickets.*', 'tickets.show', 'tickets.edit'], 'ticket'],
-            ['Danh sách User', 'admin.users.index', ['admin.users.*'], 'users'],
-            ['Thống kê', 'staff.stats', ['staff.stats'], 'bar-chart'],
-            ['Lịch sử hoạt động', 'admin.activities.index', ['admin.activities.*'], 'history'],
-        ],
-        'staff' => [
-            ['Danh sách Ticket', 'staff.tickets.index', ['staff.tickets.*', 'tickets.show', 'tickets.edit'], 'ticket'],
-            ['Thống kê', 'staff.stats', ['staff.stats'], 'bar-chart'],
-        ],
-        default => [
-            ['Dashboard', 'dashboard', ['dashboard'], 'layout-dashboard'],
-            ['Danh sách Ticket', 'tickets.index', ['tickets.index', 'tickets.show'], 'ticket'],
-            ['Tạo Ticket', 'tickets.create', ['tickets.create'], 'plus'],
-        ],
-    };
+
+    // Menu dựng theo QUYỀN (config/rbac.php), không theo tên vai trò: gán thêm quyền cho vai trò nào thì menu tự hiện.
+    // Mỗi mục: [nhãn, route, mẫu route để tô sáng, icon]
+    $menu = [];
+
+    if ($me->can('tickets.view_own')) {
+        $menu[] = ['Dashboard', 'dashboard', ['dashboard'], 'layout-dashboard'];
+    }
+    if ($me->can('tickets.view_any')) {
+        $menu[] = ['Danh sách Ticket', 'staff.tickets.index', ['staff.tickets.*', 'tickets.show', 'tickets.edit'], 'ticket'];
+    } elseif ($me->can('tickets.view_own')) {
+        $menu[] = ['Danh sách Ticket', 'tickets.index', ['tickets.index', 'tickets.show'], 'ticket'];
+    }
+    if ($me->can('tickets.create')) {
+        $menu[] = ['Tạo Ticket', 'tickets.create', ['tickets.create'], 'plus'];
+    }
+    if ($me->can('users.manage')) {
+        $menu[] = ['Danh sách User', 'admin.users.index', ['admin.users.*'], 'users'];
+    }
+    if ($me->can('stats.view')) {
+        $menu[] = ['Thống kê', 'staff.stats', ['staff.stats'], 'bar-chart'];
+    }
+    if ($me->can('activities.manage')) {
+        $menu[] = ['Lịch sử hoạt động', 'admin.activities.index', ['admin.activities.*'], 'history'];
+    }
 @endphp
 <nav class="sidebar" aria-label="Menu chính">
     <div class="sidebar-label">Menu</div>

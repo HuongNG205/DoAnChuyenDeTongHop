@@ -1,12 +1,13 @@
 {{--
   Dùng chung cho Tạo Ticket và Sửa Ticket.
   Tham số: $ticket (null khi tạo mới)
-  Khi sửa: staff chỉ đổi được mức độ ưu tiên và trạng thái; tiêu đề / nội dung chỉ admin được sửa
-  (TicketPolicy::updateContent, UpdateTicketRequest cũng từ chối ở server).
+  Khi sửa: người có quyền 'tickets.update' (staff, admin) đổi được mức độ ưu tiên và trạng thái;
+  tiêu đề / nội dung chỉ người có quyền 'tickets.update_content' (admin) được sửa.
+  Giao diện chỉ ẩn/hiện theo Policy; server (TicketPolicy, UpdateTicketRequest) mới là nơi quyết định.
 --}}
 @php
     $editing = !empty($ticket);
-    $isStaff = in_array(auth()->user()->role, ['staff', 'admin']);
+    $canChangeStatus = $editing && auth()->user()->can('update', $ticket);
     $canEditContent = ! $editing || auth()->user()->can('updateContent', $ticket);
     $curPriority = old('priority', $ticket->priority ?? 'medium');
 @endphp
@@ -37,7 +38,7 @@
             </div>
             @error('priority') <p class="field-error">{{ $message }}</p> @enderror
         </div>
-        @if ($editing && $isStaff)
+        @if ($canChangeStatus)
             <div class="field @error('status') has-error @enderror">
                 <label for="status" class="field-label">Trạng thái</label>
                 <select id="status" name="status" class="input">
