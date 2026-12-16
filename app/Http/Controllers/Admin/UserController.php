@@ -84,7 +84,7 @@ class UserController extends Controller
      */
     public function update(UpdateUserRequest $request, User $user): RedirectResponse
     {
-        $this->userService->update($user, $request->validated());
+        $this->userService->update($user, $request->validated(), $request->user());
 
         $redirect = $request->boolean('_inline') ? back() : redirect()->route('admin.users.edit', $user);
 

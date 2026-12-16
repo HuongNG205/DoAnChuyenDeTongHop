@@ -13,7 +13,6 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\Staff\StatsController;
 use App\Http\Controllers\Staff\TicketController as StaffTicketController;
 use App\Http\Controllers\TicketController;
-use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Support\Facades\Route;
 
 // ---------- Trang chủ, tìm kiếm ----------
@@ -65,21 +64,28 @@ Route::middleware('auth')->group(function () {
     // Giới hạn 5 lần/phút để chống dò mật khẩu cũ.
     Route::put('/account/password', [AccountController::class, 'password'])->middleware('throttle:5,1')->name('account.password');
 
-    // Staff + admin
-    Route::middleware(RoleMiddleware::class . ':staff,admin')->prefix('staff')->group(function () {
-        Route::get('/tickets', [StaffTicketController::class, 'index'])->name('staff.tickets.index');
-        Route::get('/stats', [StatsController::class, 'index'])->name('staff.stats');
-        Route::get('/stats/export', [StatsController::class, 'export'])->name('staff.stats.export');
+    // Khu xử lý ticket / thống kê (staff + admin): phân quyền theo PERMISSION (config/rbac.php), không theo tên vai trò.
+    Route::prefix('staff')->group(function () {
+        Route::get('/tickets', [StaffTicketController::class, 'index'])->middleware('can:tickets.view_any')->name('staff.tickets.index');
+
+        Route::middleware('can:stats.view')->group(function () {
+            Route::get('/stats', [StatsController::class, 'index'])->name('staff.stats');
+            Route::get('/stats/export', [StatsController::class, 'export'])->name('staff.stats.export');
+        });
     });
 
-    // Chỉ admin
-    Route::middleware(RoleMiddleware::class . ':admin')->prefix('admin')->group(function () {
-        Route::get('/users', [UserController::class, 'index'])->name('admin.users.index');
-        Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('admin.users.edit');
-        Route::put('/users/{user}', [UserController::class, 'update'])->name('admin.users.update');
-        Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('admin.users.destroy');
+    // Khu quản trị
+    Route::prefix('admin')->group(function () {
+        Route::middleware('can:users.manage')->group(function () {
+            Route::get('/users', [UserController::class, 'index'])->name('admin.users.index');
+            Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('admin.users.edit');
+            Route::put('/users/{user}', [UserController::class, 'update'])->name('admin.users.update');
+            Route::delete('/users/{user}', [UserController::class, 'destroy'])->name('admin.users.destroy');
+        });
 
-        Route::get('/activities', [ActivityController::class, 'index'])->name('admin.activities.index');
-        Route::delete('/activities/{activity}', [ActivityController::class, 'destroy'])->name('admin.activities.destroy');
+        Route::middleware('can:activities.manage')->group(function () {
+            Route::get('/activities', [ActivityController::class, 'index'])->name('admin.activities.index');
+            Route::delete('/activities/{activity}', [ActivityController::class, 'destroy'])->name('admin.activities.destroy');
+        });
     });
 });

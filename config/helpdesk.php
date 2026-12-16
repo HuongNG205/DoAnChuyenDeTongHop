@@ -47,6 +47,7 @@ return [
         'reply_ticket' => 'Phản hồi',
         'rate_ticket' => 'Đánh giá',
         'update_account' => 'Cập nhật tài khoản',
+        'change_role' => 'Đổi vai trò',
         'change_password' => 'Đổi mật khẩu',
         'block_user' => 'Ban',
         'unblock_user' => 'Bỏ ban',

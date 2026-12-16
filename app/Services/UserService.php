@@ -15,10 +15,20 @@ class UserService
 
     /**
      * @param  array{name?: string, email?: string, role?: string, is_blocked?: bool|int|string, blocked_reason?: ?string}  $data
+     * @param  User|null  $actor  Quản trị viên thực hiện (để ghi rõ "ai đổi vai trò cho ai" vào lịch sử)
      */
-    public function update(User $user, array $data): User
+    public function update(User $user, array $data, ?User $actor = null): User
     {
-        $user->fill(Arr::only($data, ['name', 'email', 'role', 'is_blocked']));
+        $user->fill(Arr::only($data, ['name', 'email']));
+
+        // role / is_blocked không nằm trong $fillable (chống nâng quyền qua mass-assignment) nên gán tường minh.
+        // Dữ liệu đã được UpdateUserRequest kiểm tra: chỉ admin (users.manage), vai trò nằm trong danh sách hợp lệ.
+        if (array_key_exists('role', $data)) {
+            $user->role = $data['role'];
+        }
+        if (array_key_exists('is_blocked', $data)) {
+            $user->is_blocked = $data['is_blocked'];
+        }
 
         if ($user->is_blocked) {
             if (array_key_exists('blocked_reason', $data)) {
@@ -32,9 +42,11 @@ class UserService
             return $user;
         }
 
-        return DB::transaction(function () use ($user) {
+        return DB::transaction(function () use ($user, $actor) {
             $blockChanged = $user->isDirty('is_blocked');
-            $profileChanged = $user->isDirty(['name', 'email', 'role']);
+            $roleChanged = $user->isDirty('role');
+            $oldRole = $user->getOriginal('role');
+            $profileChanged = $user->isDirty(['name', 'email']);
 
             $user->save();
 
@@ -50,6 +62,12 @@ class UserService
                 $this->activities->record('update_account', null, $user);
             }
 
+            // Đổi vai trò là thay đổi quyền => luôn ghi lại (ai đổi, đổi từ gì sang gì). Quyền mới có hiệu lực ngay
+            // ở request kế tiếp vì vai trò được đọc từ database mỗi lần.
+            if ($roleChanged) {
+                $this->activities->record('change_role', null, $user, $this->roleChangeMessage($actor, $oldRole, $user->role));
+            }
+
             return $user;
         });
     }
@@ -63,6 +81,15 @@ class UserService
             $user->delete();
             $this->revokeSessions($user);
         });
+    }
+
+    private function roleChangeMessage(?User $actor, ?string $from, string $to): string
+    {
+        $fromLabel = config("helpdesk.roles.{$from}", (string) $from);
+        $toLabel = config("helpdesk.roles.{$to}", $to);
+        $who = $actor ? "Quản trị viên {$actor->name}" : 'Quản trị viên';
+
+        return "{$who} đã đổi vai trò của bạn từ “{$fromLabel}” sang “{$toLabel}”.";
     }
 
     /** Hủy mọi phiên đăng nhập của user (chỉ có tác dụng khi SESSION_DRIVER=database). */
