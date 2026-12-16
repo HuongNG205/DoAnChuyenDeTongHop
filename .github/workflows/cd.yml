@@ -28,6 +28,9 @@ jobs:
       (github.event_name == 'workflow_dispatch' ||
        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     runs-on: [self-hosted, helpdesk]
+    defaults:
+      run:
+        shell: D:\Git\bin\bash.exe --noprofile --norc -e -o pipefail {0}
     timeout-minutes: 30
 
     steps:
@@ -37,10 +40,10 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Build lại image và khởi động lại container
-        shell: D:\Git\bin\bash.exe --noprofile --norc -eo pipefail {0}
+        shell: D:\Git\bin\bash.exe --noprofile --norc -e -o pipefail {0}
         env:
           PROJECT: ${{ vars.COMPOSE_PROJECT_NAME }}
-          ENV_DIR: ${{ vars.ENV_DIR }}
+          ENV_DIR: E:/Web/php/helpdesk
         run: |
           set -euo pipefail
           : "${PROJECT:?Chưa khai báo biến repository COMPOSE_PROJECT_NAME}"
