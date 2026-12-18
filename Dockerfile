@@ -49,7 +49,7 @@ CMD ["php-fpm"]
 ############################
 # Stage 2: Nginx
 ############################
-FROM nginx:1.27-alpine AS web
+FROM nginx:1.31-alpine AS web
 
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=app /var/www/public /var/www/public
