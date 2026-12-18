@@ -3,7 +3,7 @@
 ############################
 # Stage 1: PHP-FPM + Laravel
 ############################
-FROM php:8.5-fpm-bookworm AS app
+FROM php:8.6-fpm-bookworm AS app
 
 WORKDIR /var/www
 
