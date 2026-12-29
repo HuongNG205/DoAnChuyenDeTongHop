@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreReplyRequest;
-use App\Models\Ticket;
 use App\Models\Reply;
-use Illuminate\Http\Request;
+use App\Models\Ticket;
 use App\Services\ReplyService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class ReplyController extends Controller
 {

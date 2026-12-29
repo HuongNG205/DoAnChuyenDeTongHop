@@ -20,9 +20,7 @@ class TicketService
 {
     use QueuesMail;
 
-    public function __construct(private ActivityService $activities)
-    {
-    }
+    public function __construct(private ActivityService $activities, private StaffNotificationService $staffNotifications) {}
 
     // ---------- Tạo ticket ----------
 
@@ -45,8 +43,11 @@ class TicketService
                 $customer,
                 'create_ticket',
                 $ticket,
-                "Bạn đã tạo ticket {$ticket->track_id}: " . Str::limit($ticket->title, 60)
+                "Bạn đã tạo ticket {$ticket->track_id}: ".Str::limit($ticket->title, 60),
+                true // việc do chính khách làm: lưu lịch sử, không tính là chưa đọc
             );
+
+            $this->staffNotifications->newTicket($ticket);
 
             return $ticket;
         });
@@ -61,7 +62,7 @@ class TicketService
 
     /**
      * @param  array{title?: string, message?: string, priority?: string, status?: string}  $data
-     *         Quyền sửa title/message do UpdateTicketRequest kiểm soát (staff bị cấm, chỉ admin được sửa).
+     *                                                                                             Quyền sửa title/message do UpdateTicketRequest kiểm soát (staff bị cấm, chỉ admin được sửa).
      */
     public function update(Ticket $ticket, User $actor, array $data): Ticket
     {
@@ -84,12 +85,17 @@ class TicketService
             // Ticket mới / đang giải quyết không được có đánh giá (chỉ solved, closed mới có).
             if ($statusChanged && in_array($ticket->status, ['new', 'in_progress'], true)) {
                 $ticket->rating?->delete();
+                $this->staffNotifications->ratingRemoved($ticket);
+            }
+
+            if ($statusChanged && $ticket->status !== 'new') {
+                $this->staffNotifications->handled($ticket);
             }
 
             $this->activities->record('update_ticket', $ticket, $actor); // lịch sử của staff
 
             $message = $statusChanged
-                ? "{$actor->name} đã chuyển ticket {$ticket->track_id} của bạn sang trạng thái “" . config('helpdesk.status.' . $ticket->status) . '”.'
+                ? "{$actor->name} đã chuyển ticket {$ticket->track_id} của bạn sang trạng thái “".config('helpdesk.status.'.$ticket->status).'”.'
                 : "{$actor->name} đã cập nhật ticket {$ticket->track_id} của bạn.";
 
             $this->activities->notifyCustomer($ticket->customer, 'update_ticket', $ticket, $message);
@@ -106,9 +112,10 @@ class TicketService
             $customer = $ticket->customer;
 
             $ticket->delete(); // xóa mềm
+            $this->staffNotifications->ticketDeleted($ticket);
 
             if ($actor->id === $ticket->customer_id) {
-                $this->activities->notifyCustomer($actor, 'delete_ticket', $ticket, "Bạn đã xóa ticket {$ticket->track_id}.");
+                $this->activities->notifyCustomer($actor, 'delete_ticket', $ticket, "Bạn đã xóa ticket {$ticket->track_id}.", true);
 
                 return;
             }
@@ -152,7 +159,12 @@ class TicketService
             if ($rating->trashed()) {
                 $rating->restore();
             }
+            $changed = ! $rating->exists || $rating->isDirty();
             $rating->save();
+
+            if ($changed) {
+                $this->staffNotifications->rated($locked, $stars);
+            }
 
             $this->activities->record('rate_ticket', $locked, $customer);
 
@@ -164,6 +176,7 @@ class TicketService
     {
         DB::transaction(function () use ($ticket, $customer) {
             if ($ticket->rating?->delete()) {
+                $this->staffNotifications->ratingRemoved($ticket);
                 $this->activities->record('rate_ticket', $ticket, $customer);
             }
         });

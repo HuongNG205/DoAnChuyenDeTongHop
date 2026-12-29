@@ -30,3 +30,7 @@ Thumbs.db
 .env.mysql
 backup.sql
 /actions-runner
+
+/.claude
+.mcp.json
+boost.json

@@ -3,10 +3,10 @@
 namespace Database\Seeders;
 
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
 use App\Models\Reply;
 use App\Models\Ticket;
 use App\Models\User;
+use Illuminate\Database\Seeder;
 
 class ReplySeeder extends Seeder
 {
@@ -26,6 +26,7 @@ class ReplySeeder extends Seeder
                         'user_id' => $ticket->customer_id,
                     ]);
                 }
+
                 continue;
             }
 

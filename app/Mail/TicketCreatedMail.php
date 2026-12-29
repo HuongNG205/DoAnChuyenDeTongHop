@@ -9,14 +9,12 @@ use Illuminate\Mail\Mailables\Envelope;
 /** Email xác nhận gửi cho khách hàng sau khi tạo ticket. */
 class TicketCreatedMail extends HelpdeskMail
 {
-    public function __construct(public Ticket $ticket)
-    {
-    }
+    public function __construct(public Ticket $ticket) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: "[" . config('app.name') . "] Đã nhận ticket {$this->ticket->track_id}",
+            subject: '['.config('app.name')."] Đã nhận ticket {$this->ticket->track_id}",
             replyTo: $this->supportReplyTo(),
         );
     }

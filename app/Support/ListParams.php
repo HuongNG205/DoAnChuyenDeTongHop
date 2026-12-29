@@ -47,7 +47,7 @@ final class ListParams
     public static function rank(string $column, array $values): Closure
     {
         $cases = collect(array_values($values))
-            ->map(fn ($v, $i) => "WHEN '" . str_replace("'", "''", (string) $v) . "' THEN {$i}")
+            ->map(fn ($v, $i) => "WHEN '".str_replace("'", "''", (string) $v)."' THEN {$i}")
             ->implode(' ');
 
         return fn (Builder $q, string $dir) => $q->orderByRaw("CASE {$column} {$cases} ELSE 999 END {$dir}");
@@ -57,7 +57,7 @@ final class ListParams
      * Áp dụng sắp xếp.
      *
      * @param  array<string, string|Closure>  $map  khóa sort => tên cột, hoặc closure(Builder, $dir)
-     * Khóa không hợp lệ (hoặc không có) thì dùng sắp xếp mặc định. Luôn thêm id giảm dần để phân trang ổn định.
+     *                                              Khóa không hợp lệ (hoặc không có) thì dùng sắp xếp mặc định. Luôn thêm id giảm dần để phân trang ổn định.
      */
     public static function sort(Builder $query, ?string $key, ?string $dir, array $map, string $defaultKey, string $defaultDir): Builder
     {

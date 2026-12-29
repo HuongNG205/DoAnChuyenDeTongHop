@@ -14,9 +14,7 @@ class ReplyService
 {
     use QueuesMail;
 
-    public function __construct(private ActivityService $activities)
-    {
-    }
+    public function __construct(private ActivityService $activities, private StaffNotificationService $staffNotifications) {}
 
     public function reply(Ticket $ticket, User $author, string $message): Reply
     {
@@ -37,8 +35,10 @@ class ReplyService
             $ticket->isDirty() ? $ticket->save() : $ticket->touch();
 
             if ($isCustomerReply) {
-                $this->activities->notifyCustomer($author, 'reply_ticket', $ticket, "Bạn đã phản hồi ticket {$ticket->track_id}.");
+                $this->activities->notifyCustomer($author, 'reply_ticket', $ticket, "Bạn đã phản hồi ticket {$ticket->track_id}.", true);
+                $this->staffNotifications->customerReplied($ticket);
             } else {
+                $this->staffNotifications->handled($ticket);
                 $this->activities->record('reply_ticket', $ticket, $author); // lịch sử của staff
                 $this->activities->notifyCustomer(
                     $ticket->customer,

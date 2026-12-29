@@ -9,9 +9,7 @@ use Illuminate\Support\Facades\DB;
 /** Quản lý tài khoản của admin: cập nhật (thông tin, vai trò, chặn / bỏ chặn) và xóa. */
 class UserService
 {
-    public function __construct(private ActivityService $activities)
-    {
-    }
+    public function __construct(private ActivityService $activities) {}
 
     /**
      * @param  array{name?: string, email?: string, role?: string, is_blocked?: bool|int|string, blocked_reason?: ?string}  $data

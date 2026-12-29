@@ -69,7 +69,7 @@ class HtmlSanitizer
 
         // Bỏ các dòng trống thừa ở đầu và cuối (Quill sinh <p><br></p>).
         $empty = '<p>\s*<br\s*\/?>\s*<\/p>\s*';
-        $html = preg_replace(['/^(\s*' . $empty . ')+/i', '/(' . $empty . ')+$/i'], '', $html) ?? $html;
+        $html = preg_replace(['/^(\s*'.$empty.')+/i', '/('.$empty.')+$/i'], '', $html) ?? $html;
 
         return trim($html);
     }
@@ -92,18 +92,18 @@ class HtmlSanitizer
             return $html;
         }
 
-        $dom = new DOMDocument();
+        $dom = new DOMDocument;
         $previous = libxml_use_internal_errors(true);
         // Tiền tố <?xml encoding> để libxml hiểu chuỗi là UTF-8 (tiếng Việt không bị vỡ).
-        $dom->loadHTML('<?xml encoding="UTF-8"><div id="__root">' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        $dom->loadHTML('<?xml encoding="UTF-8"><div id="__root">'.$html.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
         libxml_clear_errors();
         libxml_use_internal_errors($previous);
 
         $xpath = new DOMXPath($dom);
-        $hasClass = fn (string $c) => 'contains(concat(" ", normalize-space(@class), " "), " ' . $c . ' ")';
+        $hasClass = fn (string $c) => 'contains(concat(" ", normalize-space(@class), " "), " '.$c.' ")';
 
         // 1) Bỏ phần tử giao diện của editor.
-        foreach (iterator_to_array($xpath->query('//span[' . $hasClass('ql-ui') . ']')) as $node) {
+        foreach (iterator_to_array($xpath->query('//span['.$hasClass('ql-ui').']')) as $node) {
             $node->parentNode?->removeChild($node);
         }
 
@@ -134,9 +134,9 @@ class HtmlSanitizer
         }
 
         // 3) Code block: gom các dòng thành một <pre>.
-        foreach (iterator_to_array($xpath->query('//div[' . $hasClass('ql-code-block-container') . ']')) as $box) {
+        foreach (iterator_to_array($xpath->query('//div['.$hasClass('ql-code-block-container').']')) as $box) {
             $lines = [];
-            foreach ($xpath->query('.//div[' . $hasClass('ql-code-block') . ']', $box) as $line) {
+            foreach ($xpath->query('.//div['.$hasClass('ql-code-block').']', $box) as $line) {
                 $lines[] = $line->textContent;
             }
 

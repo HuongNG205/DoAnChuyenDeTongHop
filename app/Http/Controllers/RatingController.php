@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Rating;
-use Illuminate\Http\Request;
 use App\Http\Requests\StoreRatingRequest;
+use App\Models\Rating;
 use App\Models\Ticket;
 use App\Services\TicketService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 class RatingController extends Controller

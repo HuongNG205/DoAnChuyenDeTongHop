@@ -37,7 +37,7 @@ class ReplyFactory extends Factory
         return [
             'ticket_id' => Ticket::factory(),
             'user_id' => User::factory()->staff(),
-            'message' => '<p>' . fake()->randomElement(self::STAFF_LINES) . '</p>',
+            'message' => '<p>'.fake()->randomElement(self::STAFF_LINES).'</p>',
             'created_at' => now(),
         ];
     }
@@ -46,7 +46,7 @@ class ReplyFactory extends Factory
     {
         return $this->state(fn () => [
             'user_id' => $staffId ?? User::whereIn('role', ['staff', 'admin'])->inRandomOrder()->value('id'),
-            'message' => '<p>' . fake()->randomElement(self::STAFF_LINES) . '</p>',
+            'message' => '<p>'.fake()->randomElement(self::STAFF_LINES).'</p>',
         ]);
     }
 
@@ -57,7 +57,7 @@ class ReplyFactory extends Factory
 
             return [
                 'user_id' => $ticket->customer_id,
-                'message' => '<p>' . fake()->randomElement(self::CUSTOMER_LINES) . '</p>',
+                'message' => '<p>'.fake()->randomElement(self::CUSTOMER_LINES).'</p>',
             ];
         });
     }

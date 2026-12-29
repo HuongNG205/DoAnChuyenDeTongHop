@@ -24,6 +24,7 @@ abstract class HelpdeskMail extends Mailable implements ShouldQueue
 
     /**
      * SUPPORT_EMAIL hợp lệ, hoặc null nếu chưa cấu hình.
+     *
      * (Giá trị mặc định "*@gmail.com" trong config là placeholder nên bị loại.)
      */
     public static function supportEmail(): ?string

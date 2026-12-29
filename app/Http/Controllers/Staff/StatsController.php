@@ -21,130 +21,108 @@ class StatsController extends Controller
     {
         $start = Carbon::create($year, $month, 1)->startOfDay();
         $end = $start->copy()->endOfMonth();
-
         $days = range(1, $start->daysInMonth);
+        $dates = array_map(fn (int $day) => $start->copy()->day($day)->toDateString(), $days);
 
-        // ==================== TICKET ====================
+        // Nhãn lấy từ config để đồng nhất với toàn website.
+        $statuses = config('helpdesk.status');
+        $priorities = config('helpdesk.priority');
 
+        // Để database đếm sẵn, không tải từng ticket về PHP.
         $tickets = Ticket::whereBetween('created_at', [$start, $end])
-            ->get(['id', 'track_id', 'status', 'priority', 'created_at', 'closed_at']);
+            ->selectRaw('DATE(created_at) as day, status, priority, COUNT(*) as total')
+            ->groupByRaw('DATE(created_at), status, priority')
+            ->toBase()
+            ->get();
 
-        $byDay = $tickets->groupBy(fn ($t) => $t->created_at->day);
-
-        $statuses = [
-            'new' => 'Chờ giải quyết',
-            'in_progress' => 'Đang giải quyết',
-            'solved' => 'Đã giải quyết',
-            'closed' => 'Đã đóng',
-        ];
-
-        $priorities = [
-            'low' => 'Thấp',
-            'medium' => 'Trung bình',
-            'high' => 'Cao',
-        ];
+        $sum = fn ($rows) => (int) $rows->sum('total');
+        $byDay = $tickets->groupBy('day');
 
         $statusCounts = [];
-        foreach ($statuses as $key => $label) {
-            $statusCounts[$key] = $tickets->where('status', $key)->count();
-        }
-
-        $priorityCounts = [];
-        foreach ($priorities as $key => $label) {
-            $priorityCounts[$key] = $tickets->where('priority', $key)->count();
-        }
-
-        $created = array_map(
-            fn ($day) => $byDay->get($day, collect())->count(),
-            $days
-        );
-
         $dailyStatus = [];
-        foreach ($statuses as $key => $label) {
+        foreach (array_keys($statuses) as $key) {
+            $statusCounts[$key] = $sum($tickets->where('status', $key));
             $dailyStatus[$key] = array_map(
-                fn ($day) => $byDay->get($day, collect())
-                    ->where('status', $key)->count(),
-                $days
+                fn ($date) => $sum($byDay->get($date, collect())->where('status', $key)),
+                $dates
             );
         }
 
-        $totalMonthlyTickets = $tickets->count();
+        $priorityCounts = [];
+        foreach (array_keys($priorities) as $key) {
+            $priorityCounts[$key] = $sum($tickets->where('priority', $key));
+        }
 
+        $created = array_map(fn ($date) => $sum($byDay->get($date, collect())), $dates);
+
+        $totalMonthlyTickets = $sum($tickets);
         $resolvedCount = $statusCounts['solved'] + $statusCounts['closed'];
-
         $resolutionRate = $totalMonthlyTickets > 0
             ? $resolvedCount / $totalMonthlyTickets * 100
             : 0;
 
-        // ==================== USER ====================
+        $users = User::selectRaw('role, COUNT(*) as total, SUM(is_blocked) as blocked')
+            ->groupBy('role')
+            ->toBase()
+            ->get()
+            ->keyBy('role');
+        $totalUsers = (int) $users->sum('total');
+        $customerCount = (int) ($users->get('customer')->total ?? 0);
+        $staffCount = (int) ($users->get('staff')->total ?? 0);
+        $adminCount = (int) ($users->get('admin')->total ?? 0);
+        $blockedUsers = (int) $users->sum('blocked');
 
-        $totalUsers = User::count();
+        // Bỏ đánh giá / phản hồi thuộc ticket đã xóa mềm.
+        $alive = fn ($query) => $query->whereNull('tickets.deleted_at');
 
-        $customerCount = User::where('role', 'customer')->count();
-        $staffCount = User::where('role', 'staff')->count();
-        $adminCount = User::where('role', 'admin')->count();
+        $ratings = Rating::whereHas('ticket', $alive)
+            ->whereBetween('created_at', [$start, $end])
+            ->selectRaw('stars, COUNT(*) as total')
+            ->groupBy('stars')
+            ->toBase()
+            ->pluck('total', 'stars');
 
-        $blockedUsers = User::where('is_blocked', true)->count();
-
-        // ==================== RATING ====================
-
-        $ratings = Rating::whereBetween('created_at', [$start, $end])
-            ->get(['stars']);
-
-        $ratingCounts = array_map(
-            fn ($star) => $ratings->where('stars', $star)->count(),
-            range(1, 5)
-        );
-
-        $avgRating = $ratings->isNotEmpty()
-            ? (float) $ratings->avg('stars')
+        $ratingCounts = array_map(fn ($star) => (int) $ratings->get($star, 0), range(1, 5));
+        $totalRatings = array_sum($ratingCounts);
+        $avgRating = $totalRatings > 0
+            ? $ratings->map(fn ($total, $stars) => $total * $stars)->sum() / $totalRatings
             : 0;
-
-        $totalRatings = $ratings->count();
-
-        $positiveRatings = $ratings->where('stars', '>=', 4)->count();
-
+        $positiveRatings = $ratingCounts[3] + $ratingCounts[4];
         $positiveRate = $totalRatings > 0
             ? $positiveRatings / $totalRatings * 100
             : 0;
 
-        // ==================== REPLY ====================
+        $replies = Reply::whereHas('ticket', $alive)
+            ->whereBetween('created_at', [$start, $end])
+            ->selectRaw('DATE(created_at) as day, COUNT(*) as total')
+            ->groupByRaw('DATE(created_at)')
+            ->toBase()
+            ->pluck('total', 'day');
 
-        $replies = Reply::whereBetween('created_at', [$start, $end])
-            ->get(['id', 'ticket_id', 'created_at']);
+        $dailyReplies = array_map(fn ($date) => (int) $replies->get($date, 0), $dates);
 
-        $replyByDay = $replies->groupBy(
-            fn ($reply) => $reply->created_at->day
-        );
+        // Một thao tác của staff ghi 2 dòng (lịch sử + thông báo cho khách): bỏ dòng thông báo để không đếm trùng.
+        $activityCounts = Activity::whereBetween('created_at', [$start, $end])
+            ->where(fn ($q) => $q
+                ->whereNull('message')
+                ->orWhereNotIn('action', ['update_ticket', 'delete_ticket', 'reply_ticket'])
+                ->orWhere('message', 'not like', '%của bạn%'))
+            ->selectRaw('action, COUNT(*) as total')
+            ->groupBy('action')
+            ->orderByDesc('total')
+            ->toBase()
+            ->pluck('total', 'action')
+            ->map(fn ($total) => (int) $total);
 
-        $dailyReplies = array_map(
-            fn ($day) => $replyByDay->get($day, collect())->count(),
-            $days
-        );
-
-        // ==================== ACTIVITY ====================
-
-        $activities = Activity::whereBetween('created_at', [$start, $end])
-            ->get(['id', 'action']);
-
-        $activityCounts = $activities->groupBy('action')
-            ->map(fn ($items) => $items->count())
-            ->sortDesc();
-
-        // ==================== RESOLUTION TIME ====================
-
-        $closedTickets = $tickets->filter(
-            fn ($ticket) => $ticket->closed_at !== null
-        );
+        $closedTickets = Ticket::whereBetween('created_at', [$start, $end])
+            ->whereNotNull('closed_at')
+            ->get(['created_at', 'closed_at']);
 
         $avgResolutionHours = $closedTickets->isNotEmpty()
             ? $closedTickets->avg(
-                fn ($ticket) => $ticket->created_at
-                    ->diffInMinutes($ticket->closed_at) / 60
+                fn ($ticket) => $ticket->created_at->diffInMinutes($ticket->closed_at) / 60
             )
             : 0;
-
-        // ==================== GLOBAL SUMMARY ====================
 
         $totalTickets = Ticket::count();
 
@@ -152,23 +130,23 @@ class StatsController extends Controller
 
         $statusSummary = $resolvedCount > 0
             ? "Có {$resolvedCount} Ticket đã giải quyết và đóng."
-            : "Chưa có Ticket nào được giải quyết và đóng.";
+            : 'Chưa có Ticket nào được giải quyết và đóng.';
 
         $resolutionSummary = $totalMonthlyTickets > 0
-            ? "Tỷ lệ giải quyết Ticket trong tháng đạt "
-                . number_format($resolutionRate, 1) . "%."
-            : "Tháng này chưa phát sinh Ticket.";
+            ? 'Tỷ lệ giải quyết Ticket trong tháng đạt '
+                .number_format($resolutionRate, 1).'%.'
+            : 'Tháng này chưa phát sinh Ticket.';
 
         $ratingSummary = $totalRatings > 0
-            ? "Điểm đánh giá trung bình là "
-                . number_format($avgRating, 2) . "/5. "
-                . "Có " . number_format($positiveRate, 1)
-                . "% đánh giá từ 4 sao trở lên."
-            : "Chưa có đánh giá trong tháng.";
+            ? 'Điểm đánh giá trung bình là '
+                .number_format($avgRating, 2).'/5. '
+                .'Có '.number_format($positiveRate, 1)
+                .'% đánh giá từ 4 sao trở lên.'
+            : 'Chưa có đánh giá trong tháng.';
 
         $prioritySummary = $priorityCounts['high'] > 0
             ? "Có {$priorityCounts['high']} Ticket ưu tiên cao cần được quan tâm."
-            : "Không có Ticket ưu tiên cao trong tháng.";
+            : 'Không có Ticket ưu tiên cao trong tháng.';
 
         return [
             'month' => $month,
@@ -206,11 +184,11 @@ class StatsController extends Controller
             'positiveRate' => $positiveRate,
 
             // Reply
-            'totalReplies' => $replies->count(),
+            'totalReplies' => array_sum($dailyReplies),
             'dailyReplies' => $dailyReplies,
 
             // Activity
-            'totalActivities' => $activities->count(),
+            'totalActivities' => $activityCounts->sum(),
             'activityCounts' => $activityCounts,
 
             // Resolution
@@ -325,10 +303,10 @@ class StatsController extends Controller
             fputcsv($output, [
                 'Ngày',
                 'Ticket tạo mới',
-                'Chờ giải quyết',
-                'Đang giải quyết',
-                'Đã giải quyết',
-                'Đã đóng',
+                $report['statuses']['new'],
+                $report['statuses']['in_progress'],
+                $report['statuses']['solved'],
+                $report['statuses']['closed'],
                 'Phản hồi',
             ]);
 
@@ -350,7 +328,7 @@ class StatsController extends Controller
             fputcsv($output, ['Loại hoạt động', 'Số lượng']);
 
             foreach ($report['activityCounts'] as $action => $count) {
-                fputcsv($output, [$action, $count]);
+                fputcsv($output, [config('helpdesk.activities.'.$action, $action), $count]);
             }
 
             // 7. Báo cáo chữ

@@ -364,25 +364,25 @@
                     tension: 0.3
                 },
                 {
-                    label: 'Chờ giải quyết',
+                    label: @json($statuses['new']),
                     data: @json($dailyStatus['new']),
                     borderColor: C.new,
                     tension: 0.3
                 },
                 {
-                    label: 'Đang giải quyết',
+                    label: @json($statuses['in_progress']),
                     data: @json($dailyStatus['in_progress']),
                     borderColor: C.in_progress,
                     tension: 0.3
                 },
                 {
-                    label: 'Đã giải quyết',
+                    label: @json($statuses['solved']),
                     data: @json($dailyStatus['solved']),
                     borderColor: C.solved,
                     tension: 0.3
                 },
                 {
-                    label: 'Đã đóng',
+                    label: @json($statuses['closed']),
                     data: @json($dailyStatus['closed']),
                     borderColor: C.closed,
                     tension: 0.3
@@ -409,12 +409,7 @@
         type: 'doughnut',
 
         data: {
-            labels: [
-                'Chờ giải quyết',
-                'Đang giải quyết',
-                'Đã giải quyết',
-                'Đã đóng'
-            ],
+            labels: @json(array_values($statuses)),
 
             datasets: [{
                 data: @json(array_values($statusCounts)),
@@ -463,7 +458,7 @@
         type: 'pie',
 
         data: {
-            labels: ['Thấp', 'Trung bình', 'Cao'],
+            labels: @json(array_values($priorities)),
 
             datasets: [{
                 data: @json(array_values($priorityCounts)),

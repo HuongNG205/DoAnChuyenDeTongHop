@@ -19,14 +19,14 @@ class HtmlSanitizerTest extends TestCase
         parent::setUp();
 
         // Truyền thư mục cache riêng để không phụ thuộc storage_path() của Laravel.
-        $this->sanitizer = new HtmlSanitizer(sys_get_temp_dir() . '/helpdesk-purifier-test');
+        $this->sanitizer = new HtmlSanitizer(sys_get_temp_dir().'/helpdesk-purifier-test');
     }
 
     public function test_clean_removes_script_and_unsafe_links_but_keeps_safe_content(): void
     {
         $html = '<p>Xin chào</p><script>alert(1)</script>'
-            . '<a href="javascript:alert(1)">bấm</a>'
-            . '<a href="https://example.com/x">liên kết</a>';
+            .'<a href="javascript:alert(1)">bấm</a>'
+            .'<a href="https://example.com/x">liên kết</a>';
 
         $clean = $this->sanitizer->clean($html);
 
@@ -42,9 +42,9 @@ class HtmlSanitizerTest extends TestCase
     {
         // Quill 2 xuất mọi loại danh sách thành <ol><li data-list="...">; bộ lọc phải tách lại thành <ul>/<ol> đúng loại.
         $quillList = '<ol>'
-            . '<li data-list="bullet"><span class="ql-ui" contenteditable="false"></span>Item one</li>'
-            . '<li data-list="ordered"><span class="ql-ui" contenteditable="false"></span>Item two</li>'
-            . '</ol>';
+            .'<li data-list="bullet"><span class="ql-ui" contenteditable="false"></span>Item one</li>'
+            .'<li data-list="ordered"><span class="ql-ui" contenteditable="false"></span>Item two</li>'
+            .'</ol>';
 
         $clean = $this->sanitizer->clean($quillList);
 

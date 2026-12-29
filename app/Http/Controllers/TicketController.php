@@ -2,13 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Ticket;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use App\Http\Requests\StoreTicketRequest;
 use App\Http\Requests\UpdateTicketRequest;
+use App\Models\Ticket;
+use App\Services\ActivityService;
+use App\Services\StaffNotificationService;
 use App\Services\TicketService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class TicketController extends Controller
 {
@@ -58,6 +60,11 @@ class TicketController extends Controller
     public function show(Ticket $ticket)
     {
         Gate::authorize('view', $ticket);
+
+        if ($user = auth()->user()) {
+            app(ActivityService::class)->markTicketRead($user, $ticket);
+            app(StaffNotificationService::class)->markTicketRead($user, $ticket);
+        }
 
         $ticket->load(['customer', 'replies.user', 'rating']);
 

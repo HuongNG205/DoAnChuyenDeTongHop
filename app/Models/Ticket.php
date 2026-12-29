@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ListParams;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -9,7 +10,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use App\Support\ListParams;
 
 class Ticket extends Model
 {
@@ -32,7 +32,7 @@ class Ticket extends Model
         $letters = fn () => collect(range('A', 'Z'))->random(3)->implode('');
 
         do {
-            $id = $letters() . '-' . random_int(100, 999) . '-' . $letters();
+            $id = $letters().'-'.random_int(100, 999).'-'.$letters();
         } while (static::withTrashed()->where('track_id', $id)->exists());
 
         return $id;

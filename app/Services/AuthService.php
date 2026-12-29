@@ -13,6 +13,7 @@ use Illuminate\Validation\ValidationException;
 class AuthService
 {
     private const MAX_ATTEMPTS = 5;
+
     private const DECAY_SECONDS = 60;
 
     // ---------- Đăng nhập ----------
@@ -21,7 +22,7 @@ class AuthService
     {
         $email = $data['email'];
 
-        $throttleKey = $email . '|' . $request->ip();
+        $throttleKey = $email.'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts(
             $throttleKey,
@@ -50,11 +51,11 @@ class AuthService
         // Mật khẩu đúng nhưng tài khoản bị khóa: báo lý do, không đăng nhập.
         if ($user->is_blocked) {
             $reason = $user->blocked_reason
-                ? ' Lý do: ' . $user->blocked_reason
+                ? ' Lý do: '.$user->blocked_reason
                 : '';
 
             throw ValidationException::withMessages([
-                'email' => 'Tài khoản của bạn đã bị khóa.' . $reason,
+                'email' => 'Tài khoản của bạn đã bị khóa.'.$reason,
             ]);
         }
 

@@ -9,9 +9,9 @@ use App\Support\Rbac;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\SoftDeletes;
 
 class User extends Authenticatable
 {
@@ -27,9 +27,11 @@ class User extends Authenticatable
         'role' => 'customer',
         'is_blocked' => false,
     ];
+
     protected $hidden = ['password', 'remember_token'];
 
     protected $table = 'users';
+
     /**
      * Get the attributes that should be cast.
      *

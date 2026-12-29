@@ -3,9 +3,9 @@
 namespace Database\Seeders;
 
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
-use Illuminate\Database\Seeder;
-use App\Models\Ticket;
 use App\Models\Rating;
+use App\Models\Ticket;
+use Illuminate\Database\Seeder;
 
 class RatingSeeder extends Seeder
 {

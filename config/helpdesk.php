@@ -6,7 +6,7 @@ return [
     'roles' => [
         'customer' => 'Khách hàng',
         'staff' => 'Nhân viên',
-        'admin' => 'Quản trị viên'
+        'admin' => 'Quản trị viên',
     ],
 
     // Giá trị cột tickets.status
