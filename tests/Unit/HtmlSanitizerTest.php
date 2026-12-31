@@ -4,7 +4,8 @@ namespace Tests\Unit;
 
 use App\Support\HtmlSanitizer;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\TestDox;
+use Tests\TestCase;
 
 /**
  * Test thuần PHP (không khởi động Laravel, không database) cho bộ lọc HTML của rich editor.
@@ -22,6 +23,7 @@ class HtmlSanitizerTest extends TestCase
         $this->sanitizer = new HtmlSanitizer(sys_get_temp_dir().'/helpdesk-purifier-test');
     }
 
+    #[TestDox('Lọc script và liên kết nguy hiểm, giữ nội dung an toàn')]
     public function test_clean_removes_script_and_unsafe_links_but_keeps_safe_content(): void
     {
         $html = '<p>Xin chào</p><script>alert(1)</script>'
@@ -30,6 +32,7 @@ class HtmlSanitizerTest extends TestCase
 
         $clean = $this->sanitizer->clean($html);
 
+        $this->ghiNhan('HTML sau khi lọc', $clean);
         $this->assertStringNotContainsString('<script', $clean);
         $this->assertStringNotContainsString('javascript:', $clean);
         $this->assertStringContainsString('<p>Xin chào</p>', $clean);           // tiếng Việt không bị vỡ
@@ -38,6 +41,7 @@ class HtmlSanitizerTest extends TestCase
         $this->assertStringContainsString('noopener', $clean);
     }
 
+    #[TestDox('Chuẩn hóa danh sách của trình soạn thảo')]
     public function test_clean_converts_quill_lists_and_trims_empty_paragraphs(): void
     {
         // Quill 2 xuất mọi loại danh sách thành <ol><li data-list="...">; bộ lọc phải tách lại thành <ul>/<ol> đúng loại.
@@ -48,7 +52,7 @@ class HtmlSanitizerTest extends TestCase
 
         $clean = $this->sanitizer->clean($quillList);
 
-        $this->assertSame('<ul><li>Item one</li></ul><ol><li>Item two</li></ol>', $clean);
+        $this->assertSame('<ul><li>Item one</li></ul><ol><li>Item two</li></ol>', $this->ghiNhan('Danh sách sau khi chuyển', $clean));
 
         // Dòng trống thừa ở đầu/cuối (Quill sinh <p><br></p>) bị bỏ, dòng trống ở giữa nội dung thì giữ.
         $this->assertSame('<p>Nội dung</p>', $this->sanitizer->clean('<p><br></p><p>Nội dung</p><p><br></p>'));
@@ -72,8 +76,9 @@ class HtmlSanitizerTest extends TestCase
     }
 
     #[DataProvider('blankCases')]
+    #[TestDox('Nhận biết nội dung rỗng')]
     public function test_is_blank_detects_rich_text_without_any_visible_text(string $html, bool $expected): void
     {
-        $this->assertSame($expected, $this->sanitizer->isBlank($html));
+        $this->assertSame($expected, $this->ghiNhan('isBlank', $this->sanitizer->isBlank($html)));
     }
 }

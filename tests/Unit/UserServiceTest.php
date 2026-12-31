@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\User;
 use App\Services\UserService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestDox;
 use Tests\TestCase;
 
 /** Unit test mức service (có database): quản lý tài khoản của admin. */
@@ -13,6 +14,7 @@ class UserServiceTest extends TestCase
 {
     use RefreshDatabase;
 
+    #[TestDox('Đổi vai trò ghi rõ người đổi, vai trò cũ và mới')]
     public function test_changing_a_role_is_audited_with_actor_and_old_and_new_role_labels(): void
     {
         $admin = User::factory()->admin()->create(['name' => 'Quản Trị Một']);
@@ -26,6 +28,7 @@ class UserServiceTest extends TestCase
         // Ghi lịch sử riêng "Đổi vai trò" (không gộp vào "Cập nhật tài khoản"), nêu rõ ai đổi, từ gì sang gì.
         $audit = Activity::where('action', 'change_role')->where('notify_user_id', $target->id)->first();
         $this->assertNotNull($audit);
+        $this->ghiNhan('Thông báo đổi vai trò', $audit->message);
         $this->assertStringContainsString('Quản Trị Một', $audit->message);
         $this->assertStringContainsString(config('helpdesk.roles.customer'), $audit->message);
         $this->assertStringContainsString(config('helpdesk.roles.staff'), $audit->message);

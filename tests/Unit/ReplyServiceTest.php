@@ -10,6 +10,7 @@ use App\Services\ReplyService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use Tests\TestCase;
 
 /** Unit test mức service (có database): phản hồi ticket. */
@@ -27,6 +28,7 @@ class ReplyServiceTest extends TestCase
     }
 
     #[DataProvider('authors')]
+    #[TestDox('Trạng thái và email tùy người phản hồi')]
     public function test_reply_status_and_email_depend_on_who_replies(string $author, string $expectedStatus, int $emails, int $staffHistoryRows): void
     {
         Mail::fake();
@@ -39,7 +41,7 @@ class ReplyServiceTest extends TestCase
         $this->assertDatabaseHas('replies', ['id' => $reply->id, 'ticket_id' => $ticket->id, 'user_id' => $replier->id]);
 
         // Chỉ staff trả lời mới chuyển ticket mới sang "đang giải quyết"; khách trả lời thì giữ nguyên.
-        $this->assertSame($expectedStatus, $ticket->fresh()->status);
+        $this->assertSame($expectedStatus, $this->ghiNhan('Trạng thái sau phản hồi', $ticket->fresh()->status));
 
         // Chỉ staff trả lời mới gửi email cho khách.
         if ($emails > 0) {

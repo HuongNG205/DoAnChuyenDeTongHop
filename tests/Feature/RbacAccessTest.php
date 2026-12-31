@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use Tests\TestCase;
 
 /**
@@ -75,6 +76,7 @@ class RbacAccessTest extends TestCase
     }
 
     #[DataProvider('routeMatrix')]
+    #[TestDox('Truy cập trang quản trị theo vai trò')]
     public function test_route_access_by_role(string $role, string $method, string $uri, bool $allowed): void
     {
         $target = User::factory()->create();
@@ -92,6 +94,7 @@ class RbacAccessTest extends TestCase
         }
     }
 
+    #[TestDox('Nhân viên bị khóa mất quyền ngay')]
     public function test_blocked_staff_loses_access_immediately(): void
     {
         $blockedStaff = User::factory()->staff()->blocked()->create();
@@ -103,6 +106,7 @@ class RbacAccessTest extends TestCase
     // 2) Quyền theo từng bản ghi (row-level) trên ticket
     // ------------------------------------------------------------------
 
+    #[TestDox('Ticket đang mở chỉ chủ ticket và nhân viên xem được')]
     public function test_open_ticket_is_visible_only_to_owner_and_staff(): void
     {
         $owner = User::factory()->create();
@@ -115,6 +119,7 @@ class RbacAccessTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())->get("/tickets/{$ticket->id}")->assertOk();
     }
 
+    #[TestDox('Ticket đã đóng là công khai')]
     public function test_closed_ticket_is_public(): void
     {
         $ticket = Ticket::factory()->status('closed')->create();
@@ -122,6 +127,7 @@ class RbacAccessTest extends TestCase
         $this->get("/tickets/{$ticket->id}")->assertOk();
     }
 
+    #[TestDox('Chỉ khách hàng tạo được ticket')]
     public function test_only_customer_can_create_ticket(): void
     {
         $payload = ['title' => 'Không vào được hệ thống', 'priority' => 'medium', 'message' => '<p>Nội dung cần hỗ trợ</p>'];
@@ -134,6 +140,7 @@ class RbacAccessTest extends TestCase
         $this->assertDatabaseHas('tickets', ['customer_id' => $customer->id, 'title' => 'Không vào được hệ thống']);
     }
 
+    #[TestDox('Khách không đổi được trạng thái, nhân viên đổi được')]
     public function test_customer_cannot_update_ticket_but_staff_can_change_status(): void
     {
         $owner = User::factory()->create();
@@ -148,6 +155,7 @@ class RbacAccessTest extends TestCase
         $this->assertDatabaseHas('tickets', ['id' => $ticket->id, 'status' => 'in_progress']);
     }
 
+    #[TestDox('Nhân viên không sửa được nội dung, admin sửa được')]
     public function test_staff_cannot_edit_ticket_content_but_admin_can(): void
     {
         $ticket = Ticket::factory()->create(['title' => 'Tiêu đề gốc']);
@@ -163,6 +171,7 @@ class RbacAccessTest extends TestCase
         $this->assertDatabaseHas('tickets', ['id' => $ticket->id, 'title' => 'Admin chỉnh sửa']);
     }
 
+    #[TestDox('Chỉ chủ ticket được đánh giá')]
     public function test_only_the_owner_customer_can_rate_an_active_ticket(): void
     {
         $owner = User::factory()->create();
@@ -176,6 +185,7 @@ class RbacAccessTest extends TestCase
         $this->assertDatabaseHas('ratings', ['ticket_id' => $ticket->id, 'stars' => 5]);
     }
 
+    #[TestDox('Không đánh giá được ticket chờ giải quyết')]
     public function test_owner_cannot_rate_a_ticket_that_is_still_new(): void
     {
         $owner = User::factory()->create();
@@ -184,6 +194,7 @@ class RbacAccessTest extends TestCase
         $this->actingAs($owner)->post("/tickets/{$ticket->id}/rating", ['stars' => 5])->assertForbidden();
     }
 
+    #[TestDox('Khách không xóa được ticket người khác, nhân viên xóa được')]
     public function test_customer_cannot_delete_someone_elses_ticket_but_staff_can(): void
     {
         $ticket = Ticket::factory()->create();
@@ -199,6 +210,7 @@ class RbacAccessTest extends TestCase
     // 3) Chống nâng quyền và ghi nhật ký đổi vai trò
     // ------------------------------------------------------------------
 
+    #[TestDox('Đăng ký không tự gán được vai trò admin')]
     public function test_registration_ignores_a_role_field_sent_by_the_client(): void
     {
         $this->post('/register', [
@@ -212,6 +224,7 @@ class RbacAccessTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'kegian@example.com', 'role' => 'customer']);
     }
 
+    #[TestDox('Admin đổi vai trò và được ghi lịch sử')]
     public function test_admin_can_change_a_role_and_the_change_is_audited(): void
     {
         $admin = User::factory()->admin()->create();
@@ -223,6 +236,7 @@ class RbacAccessTest extends TestCase
         $this->assertDatabaseHas('activities', ['action' => 'change_role', 'notify_user_id' => $target->id]);
     }
 
+    #[TestDox('Vai trò mới có hiệu lực ngay ở request sau')]
     public function test_new_role_takes_effect_on_the_next_request(): void
     {
         $admin = User::factory()->admin()->create();
@@ -234,6 +248,7 @@ class RbacAccessTest extends TestCase
         $this->actingAs($target->fresh())->get('/staff/tickets')->assertOk();
     }
 
+    #[TestDox('Admin không tự đổi vai trò của mình')]
     public function test_admin_cannot_change_own_role(): void
     {
         $admin = User::factory()->admin()->create();
@@ -242,6 +257,7 @@ class RbacAccessTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $admin->id, 'role' => 'admin']);
     }
 
+    #[TestDox('Nhân viên và khách không đổi được vai trò')]
     public function test_staff_and_customer_cannot_change_roles(): void
     {
         $target = User::factory()->create();

@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Support\Rbac;
+use PHPUnit\Framework\Attributes\TestDox;
 use Tests\TestCase;
 
 /**
@@ -11,6 +12,7 @@ use Tests\TestCase;
  */
 class RbacResolutionTest extends TestCase
 {
+    #[TestDox('Kế thừa quyền không trùng, chịu được vòng lặp')]
     public function test_permissions_are_inherited_without_duplicates_and_circular_extends_is_safe(): void
     {
         config()->set('rbac.roles', [
@@ -22,7 +24,7 @@ class RbacResolutionTest extends TestCase
         ]);
 
         // Kế thừa nhiều cấp, mỗi quyền chỉ xuất hiện một lần.
-        $top = Rbac::permissionsOf('top');
+        $top = $this->ghiNhan('Quyền của vai trò top', Rbac::permissionsOf('top'));
         $this->assertEqualsCanonicalizing(['a.view', 'a.edit', 'b.view', 'c.manage'], $top);
         $this->assertSame(array_values(array_unique($top)), $top);
 

@@ -57,7 +57,7 @@ jobs:
 
     steps:
       - name: Lấy mã nguồn
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Cài PHP
         uses: shivammathur/setup-php@v2
@@ -75,7 +75,7 @@ jobs:
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
       - name: Cache thư viện Composer
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
@@ -103,8 +103,14 @@ jobs:
       - name: Chạy migration + seeder trên MySQL
         run: php artisan migrate:fresh --seed --force
 
+      # Không có file .env thì phần lớn test bị gắn cảnh báo (file_get_contents).
+      # File rỗng là đủ: cấu hình của CI đã nằm ở khối env phía trên.
+      - name: Tạo file .env rỗng
+        run: touch .env
+
+      # --fail-on-warning: có cảnh báo thì CI đỏ, không lặng lẽ cho qua.
       - name: Chạy test
-        run: php artisan test
+        run: php artisan test --fail-on-warning
 
   # ---------------------------------------------------------------------------
   # Job 2: kiểm tra Dockerfile vẫn build được (chưa đẩy image đi đâu cả)
@@ -117,13 +123,13 @@ jobs:
 
     steps:
       - name: Lấy mã nguồn
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Cài Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build image app (PHP-FPM)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           target: app
@@ -132,7 +138,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=helpdesk
 
       - name: Build image web (Nginx)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           target: web

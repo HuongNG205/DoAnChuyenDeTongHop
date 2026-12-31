@@ -33,17 +33,22 @@ jobs:
         shell: D:\Git\bin\bash.exe --noprofile --norc -e -o pipefail {0}
     timeout-minutes: 30
 
+    env:
+      PROJECT: ${{ vars.COMPOSE_PROJECT_NAME }}
+      ENV_DIR: E:/Web/php/helpdesk
+      # Nơi lưu bản sao database. Phải nằm NGOÀI thư mục làm việc của runner
+      # (runner dọn sạch thư mục đó ở mỗi lần chạy).
+      BACKUP_DIR: E:/Web/php/helpdesk_backups
+      BACKUP_KEEP: 10
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+
     steps:
       - name: Lấy mã nguồn đúng commit đã qua CI
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Build lại image và khởi động lại container
-        shell: D:\Git\bin\bash.exe --noprofile --norc -e -o pipefail {0}
-        env:
-          PROJECT: ${{ vars.COMPOSE_PROJECT_NAME }}
-          ENV_DIR: E:/Web/php/helpdesk
+      - name: Lấy file env
         run: |
           set -euo pipefail
           : "${PROJECT:?Chưa khai báo biến repository COMPOSE_PROJECT_NAME}"
@@ -58,6 +63,55 @@ jobs:
             echo "LỖI: thiếu .env.docker hoặc .env.mysql (đặt biến ENV_DIR hoặc commit hai file này)."
             exit 1
           fi
+
+      - name: Sao lưu database
+        run: |
+          set -euo pipefail
+          dc() { docker compose -p "$PROJECT" "$@"; }
+
+          # Chưa có container lẫn volume => lần deploy đầu, không có gì để sao lưu.
+          if [ -z "$(dc ps -aq db)" ] && ! docker volume inspect "${PROJECT}_mysql_data" > /dev/null 2>&1; then
+            echo "Chưa có database, bỏ qua sao lưu (lần deploy đầu)."
+            exit 0
+          fi
+
+          # "start" chỉ bật lại container cũ, không nâng cấp MySQL trước khi kịp sao lưu.
+          if [ -n "$(dc ps -aq db)" ]; then dc start db; else dc up -d db; fi
+
+          ready=0
+          for i in $(seq 1 40); do
+            if dc exec -T db sh -c 'mysqladmin ping -h 127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" --silent' > /dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "LỖI: MySQL không sẵn sàng nên không sao lưu được. Dừng deploy."
+            exit 1
+          fi
+
+          mkdir -p "$BACKUP_DIR"
+          file="$BACKUP_DIR/db_$(date +%Y%m%d_%H%M%S)_${COMMIT:0:7}.sql.gz"
+
+          dc exec -T db sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --no-tablespaces --routines --triggers --databases "$MYSQL_DATABASE"' \
+            | gzip > "$file.tmp"
+
+          # Bản dump đầy đủ luôn kết thúc bằng dòng "Dump completed".
+          if ! gzip -dc "$file.tmp" | tail -n 5 | grep "Dump completed" > /dev/null; then
+            echo "LỖI: bản sao lưu không đầy đủ. Dừng deploy."
+            rm -f "$file.tmp"
+            exit 1
+          fi
+          mv "$file.tmp" "$file"
+          echo "Đã sao lưu: $file ($(du -h "$file" | cut -f1))"
+
+          # Chỉ giữ lại BACKUP_KEEP bản mới nhất.
+          ls -1 "$BACKUP_DIR"/db_*.sql.gz | sort -r | tail -n +$((BACKUP_KEEP + 1)) | xargs -r rm -f
+
+      - name: Build lại image và khởi động lại container
+        run: |
+          set -euo pipefail
 
           # -p phải TRÙNG tên project đang chạy để giữ nguyên volume (dữ liệu MySQL).
           docker compose -p "$PROJECT" up -d --build --remove-orphans

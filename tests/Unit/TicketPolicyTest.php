@@ -6,6 +6,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Policies\TicketPolicy;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestDox;
 use Tests\TestCase;
 
 /**
@@ -61,9 +62,11 @@ class TicketPolicyTest extends TestCase
     }
 
     #[DataProvider('viewCases')]
+    #[TestDox('Quy tắc xem ticket')]
     public function test_view_rules(string $who, string $status, bool $expected): void
     {
-        $this->assertSame($expected, (new TicketPolicy)->view($this->person($who), $this->ticket($status)));
+        $actual = (new TicketPolicy)->view($this->person($who), $this->ticket($status));
+        $this->assertSame($expected, $this->ghiNhan('Được phép', $actual));
     }
 
     public static function actionCases(): array
@@ -105,8 +108,10 @@ class TicketPolicyTest extends TestCase
     }
 
     #[DataProvider('actionCases')]
+    #[TestDox('Quy tắc thao tác trên ticket')]
     public function test_action_rules(string $ability, string $who, string $status, bool $expected): void
     {
-        $this->assertSame($expected, (new TicketPolicy)->{$ability}($this->person($who), $this->ticket($status)));
+        $actual = (new TicketPolicy)->{$ability}($this->person($who), $this->ticket($status));
+        $this->assertSame($expected, $this->ghiNhan('Được phép', $actual));
     }
 }

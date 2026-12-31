@@ -28,7 +28,6 @@ Thumbs.db
 
 .env.docker
 .env.mysql
-backup.sql
 /actions-runner
 
 /.claude

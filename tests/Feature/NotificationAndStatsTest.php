@@ -7,12 +7,14 @@ use App\Models\User;
 use App\Services\ReplyService;
 use App\Services\TicketService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestDox;
 use Tests\TestCase;
 
 class NotificationAndStatsTest extends TestCase
 {
     use RefreshDatabase;
 
+    #[TestDox('Thông báo cho nhân viên xuyên suốt vòng đời ticket')]
     public function test_staff_are_notified_through_the_ticket_lifecycle(): void
     {
         $customer = User::factory()->create();
@@ -41,6 +43,7 @@ class NotificationAndStatsTest extends TestCase
         $this->assertSame(0, StaffNotification::count());
     }
 
+    #[TestDox('Thống kê và CSV không đếm trùng, bỏ ticket đã xóa')]
     public function test_stats_page_and_export_count_each_action_once_and_skip_deleted_tickets(): void
     {
         $customer = User::factory()->create();

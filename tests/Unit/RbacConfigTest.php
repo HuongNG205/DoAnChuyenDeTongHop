@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\User;
 use App\Support\Rbac;
 use Illuminate\Support\Facades\Gate;
+use PHPUnit\Framework\Attributes\TestDox;
 use Tests\TestCase;
 
 /**
@@ -18,11 +19,13 @@ class RbacConfigTest extends TestCase
         return (new User)->forceFill(['role' => $role, 'is_blocked' => $blocked]);
     }
 
+    #[TestDox('Vai trò khớp giữa hai file cấu hình')]
     public function test_roles_in_rbac_match_role_labels_in_helpdesk_config(): void
     {
-        $this->assertEqualsCanonicalizing(array_keys(config('helpdesk.roles')), Rbac::roles());
+        $this->assertEqualsCanonicalizing(array_keys(config('helpdesk.roles')), $this->ghiNhan('Các vai trò', Rbac::roles()));
     }
 
+    #[TestDox('Mọi quyền được gán đều đã khai báo')]
     public function test_every_assigned_permission_is_declared_in_catalog(): void
     {
         $catalog = array_keys(Rbac::catalog());
@@ -34,6 +37,7 @@ class RbacConfigTest extends TestCase
         }
     }
 
+    #[TestDox('Kế thừa trỏ tới vai trò có thật')]
     public function test_every_extends_points_to_an_existing_role(): void
     {
         foreach (config('rbac.roles') as $role => $definition) {
@@ -43,6 +47,7 @@ class RbacConfigTest extends TestCase
         }
     }
 
+    #[TestDox('Admin có đủ quyền của nhân viên')]
     public function test_admin_has_every_permission_of_staff(): void
     {
         foreach (Rbac::permissionsOf('staff') as $permission) {
@@ -50,6 +55,7 @@ class RbacConfigTest extends TestCase
         }
     }
 
+    #[TestDox('Khách hàng không có quyền quản lý')]
     public function test_customer_has_no_management_permission(): void
     {
         $management = [
@@ -62,6 +68,7 @@ class RbacConfigTest extends TestCase
         }
     }
 
+    #[TestDox('Nhân viên không có quyền sửa nội dung và quản lý người dùng')]
     public function test_staff_cannot_edit_ticket_content_or_manage_users(): void
     {
         foreach (['tickets.update_content', 'users.manage', 'activities.manage', 'tickets.create'] as $permission) {
@@ -69,6 +76,7 @@ class RbacConfigTest extends TestCase
         }
     }
 
+    #[TestDox('Vai trò lạ không có quyền')]
     public function test_unknown_or_missing_role_has_no_permission(): void
     {
         $this->assertSame([], Rbac::permissionsOf(null));
@@ -76,6 +84,7 @@ class RbacConfigTest extends TestCase
         $this->assertFalse($this->userWith('hacker')->hasPermission('tickets.create'));
     }
 
+    #[TestDox('Tài khoản bị khóa không có quyền nào')]
     public function test_blocked_user_has_no_permission_even_if_role_is_admin(): void
     {
         $blockedAdmin = $this->userWith('admin', blocked: true);
@@ -85,6 +94,7 @@ class RbacConfigTest extends TestCase
         }
     }
 
+    #[TestDox('Gate đúng bảng phân quyền và từ chối khách')]
     public function test_gate_follows_the_permission_map_and_denies_guests(): void
     {
         $this->assertTrue(Gate::forUser($this->userWith('admin'))->allows('users.manage'));
@@ -94,11 +104,12 @@ class RbacConfigTest extends TestCase
         $this->assertFalse(Gate::allows('users.manage')); // khách chưa đăng nhập
     }
 
+    #[TestDox('Không gán được vai trò qua mass assignment')]
     public function test_role_cannot_be_set_through_mass_assignment(): void
     {
         $user = (new User)->fill(['name' => 'A', 'role' => 'admin', 'is_blocked' => true]);
 
-        $this->assertSame('customer', $user->role);
+        $this->assertSame('customer', $this->ghiNhan('Vai trò sau khi fill', $user->role));
         $this->assertFalse($user->is_blocked);
     }
 }
