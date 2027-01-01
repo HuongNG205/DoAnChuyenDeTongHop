@@ -3,6 +3,7 @@
 namespace Tests;
 
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\TestDox;
 use ReflectionMethod;
 
@@ -27,6 +28,14 @@ abstract class TestCase extends BaseTestCase
         $this->results[] = "{$label}: ".mb_strimwidth(str_replace(["\r", "\n"], ' ', $text), 0, 200, '…');
 
         return $value;
+    }
+
+    /** Kiểm tra form bị từ chối thì người dùng được đưa về đúng trang vừa gửi. */
+    protected function ghiNhanQuayLai(TestResponse $response, string $from): void
+    {
+        $this->ghiNhan('Mong đợi', 'Chuyển về trang trước đó');
+        $response->assertRedirect($from);
+        $this->ghiNhan('Đầu ra thực tế', 'Chuyển về trang trước đó');
     }
 
     public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
@@ -91,7 +100,7 @@ abstract class TestCase extends BaseTestCase
         $state = match (true) {
             $this->status()->isSuccess() => 'ĐẠT',
             $this->status()->isSkipped() => 'BỎ QUA',
-            default => 'LỖI – '.$this->status()->message(),
+            default => 'KHÔNG ĐẠT – '.$this->status()->message(),
         };
 
         $assertions = static::getCount();

@@ -112,4 +112,13 @@ class RbacConfigTest extends TestCase
         $this->assertSame('customer', $this->ghiNhan('Vai trò sau khi fill', $user->role));
         $this->assertFalse($user->is_blocked);
     }
+
+    #[TestDox('Nhãn trạng thái đã kết thúc được ghi thống nhất')]
+    public function test_closed_status_label_follows_the_same_wording(): void
+    {
+        $this->ghiNhan('Mong đợi', 'Đã đóng');
+        $label = $this->ghiNhan('Đầu ra thực tế', config('helpdesk.status.closed'));
+
+        $this->assertSame('Đã đóng', $label);
+    }
 }

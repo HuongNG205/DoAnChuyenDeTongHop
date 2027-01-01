@@ -54,6 +54,7 @@ class HtmlSanitizer
         $config->set('URI.AllowedSchemes', ['http' => true, 'https' => true, 'mailto' => true]);
         $config->set('HTML.TargetBlank', true);   // mở tab mới + rel="noopener noreferrer"
         $config->set('HTML.Nofollow', true);
+        $config->set('AutoFormat.Linkify', true); // địa chỉ dạng chữ -> liên kết
 
         $this->purifier = new HTMLPurifier($config);
     }
@@ -70,6 +71,9 @@ class HtmlSanitizer
         // Bỏ các dòng trống thừa ở đầu và cuối (Quill sinh <p><br></p>).
         $empty = '<p>\s*<br\s*\/?>\s*<\/p>\s*';
         $html = preg_replace(['/^(\s*'.$empty.')+/i', '/('.$empty.')+$/i'], '', $html) ?? $html;
+
+        // Nhiều dòng trống liên tiếp ở giữa nội dung: gộp thành một.
+        $html = preg_replace('/(?:'.$empty.'){2,}/i', '<p><br /></p>', $html) ?? $html;
 
         return trim($html);
     }

@@ -14,7 +14,7 @@ return [
         'new' => 'Chờ giải quyết',
         'in_progress' => 'Đang giải quyết',
         'solved' => 'Đã giải quyết',
-        'closed' => 'Đóng',
+        'closed' => 'Đã đóng',
     ],
 
     // Giá trị cột users.is_blocked

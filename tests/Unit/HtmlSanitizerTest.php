@@ -81,4 +81,22 @@ class HtmlSanitizerTest extends TestCase
     {
         $this->assertSame($expected, $this->ghiNhan('isBlank', $this->sanitizer->isBlank($html)));
     }
+
+    #[TestDox('Địa chỉ web dạng chữ được chuyển thành liên kết bấm được')]
+    public function test_clean_turns_plain_urls_into_links(): void
+    {
+        $this->ghiNhan('Mong đợi', 'Địa chỉ https://example.com trở thành liên kết');
+        $clean = $this->ghiNhan('Đầu ra thực tế', $this->sanitizer->clean('<p>Xem https://example.com nhé</p>'));
+
+        $this->assertStringContainsString('href="https://example.com"', $clean);
+    }
+
+    #[TestDox('Nhiều dòng trống liên tiếp được gộp thành một')]
+    public function test_clean_collapses_consecutive_empty_lines(): void
+    {
+        $this->ghiNhan('Mong đợi', 'Giữa hai đoạn chỉ còn 1 dòng trống');
+        $clean = $this->ghiNhan('Đầu ra thực tế', $this->sanitizer->clean('<p>A</p><p><br></p><p><br></p><p><br></p><p>B</p>'));
+
+        $this->assertSame(1, substr_count($clean, '<br'));
+    }
 }

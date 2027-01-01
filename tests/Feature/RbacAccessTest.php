@@ -266,4 +266,16 @@ class RbacAccessTest extends TestCase
         $this->actingAs(User::factory()->create())->put("/admin/users/{$target->id}", ['role' => 'admin'])->assertForbidden();
         $this->assertDatabaseHas('users', ['id' => $target->id, 'role' => 'customer']);
     }
+
+    #[TestDox('Trang báo không có quyền bằng tiếng Việt và có lối quay về')]
+    public function test_forbidden_page_is_in_vietnamese_with_a_way_back(): void
+    {
+        $this->ghiNhan('Mong đợi', 'Trang 403 tiếng Việt, có liên kết “Về trang chủ”');
+        $response = $this->actingAs(User::factory()->create())->get('/admin/users')->assertForbidden();
+
+        $text = trim(preg_replace('/\s+/', ' ', strip_tags(preg_replace('#<(style|script)\b.*?</\1>#s', '', $response->getContent()))));
+        $this->ghiNhan('Đầu ra thực tế', $text);
+
+        $response->assertSee('Bạn không có quyền')->assertSee('Về trang chủ');
+    }
 }

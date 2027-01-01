@@ -41,7 +41,8 @@ class AuthFlowTest extends TestCase
         User::factory()->create(['email' => 'trung@example.com']);
         $data = array_merge(['name' => 'An', 'email' => 'moi@example.com', 'password' => 'matkhau123'], $override);
 
-        $this->post('/register', $data)->assertSessionHasErrors($field);
+        $response = $this->from('/register')->post('/register', $data)->assertSessionHasErrors($field);
+        $this->ghiNhanQuayLai($response, '/register');
 
         $this->assertGuest();
         $this->assertSame(1, $this->ghiNhan('Số tài khoản', User::count()));
@@ -72,7 +73,8 @@ class AuthFlowTest extends TestCase
     {
         $user = User::factory()->create();
 
-        $this->post('/login', ['email' => $user->email, 'password' => 'sai-mat-khau'])->assertSessionHasErrors('email');
+        $response = $this->from('/login')->post('/login', ['email' => $user->email, 'password' => 'sai-mat-khau'])->assertSessionHasErrors('email');
+        $this->ghiNhanQuayLai($response, '/login');
         $this->assertGuest();
     }
 
@@ -81,7 +83,8 @@ class AuthFlowTest extends TestCase
     {
         $user = User::factory()->blocked()->create(['blocked_reason' => 'Spam']);
 
-        $this->post('/login', ['email' => $user->email, 'password' => '123456'])->assertSessionHasErrors('email');
+        $response = $this->from('/login')->post('/login', ['email' => $user->email, 'password' => '123456'])->assertSessionHasErrors('email');
+        $this->ghiNhanQuayLai($response, '/login');
         $this->assertGuest();
         $this->assertStringContainsString('Spam', session('errors')->first('email'));
     }
@@ -92,7 +95,8 @@ class AuthFlowTest extends TestCase
         $user = User::factory()->create();
         $user->delete();
 
-        $this->post('/login', ['email' => $user->email, 'password' => '123456'])->assertSessionHasErrors('email');
+        $response = $this->from('/login')->post('/login', ['email' => $user->email, 'password' => '123456'])->assertSessionHasErrors('email');
+        $this->ghiNhanQuayLai($response, '/login');
         $this->assertGuest();
     }
 
@@ -105,7 +109,8 @@ class AuthFlowTest extends TestCase
             $this->post('/login', ['email' => $user->email, 'password' => 'sai']);
         }
 
-        $this->post('/login', ['email' => $user->email, 'password' => '123456'])->assertSessionHasErrors('email');
+        $response = $this->from('/login')->post('/login', ['email' => $user->email, 'password' => '123456'])->assertSessionHasErrors('email');
+        $this->ghiNhanQuayLai($response, '/login');
         $this->assertGuest();
     }
 

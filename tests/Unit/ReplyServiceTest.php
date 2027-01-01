@@ -58,4 +58,16 @@ class ReplyServiceTest extends TestCase
         $this->assertSame($staffHistoryRows, Activity::where('action', 'reply_ticket')
             ->where('notify_user_id', '!=', $ticket->customer_id)->whereNull('message')->count());
     }
+
+    #[TestDox('Tiêu đề email phản hồi có kèm tiêu đề ticket')]
+    public function test_reply_email_subject_contains_the_ticket_title(): void
+    {
+        $ticket = Ticket::factory()->create(['title' => 'Không vào được wifi']);
+        $reply = $ticket->replies()->create(['user_id' => $ticket->customer_id, 'message' => '<p>x</p>']);
+
+        $this->ghiNhan('Mong đợi', 'Tiêu đề email có chữ “Không vào được wifi”');
+        $subject = $this->ghiNhan('Đầu ra thực tế', (new TicketReplyMail($reply))->envelope()->subject);
+
+        $this->assertStringContainsString('Không vào được wifi', $subject);
+    }
 }
